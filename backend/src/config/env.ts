@@ -101,6 +101,7 @@ const envSchema = z
     CHANNEL_MODE: z.enum(['mock', 'live']).default('mock'),
     DEMO_MODE: booleanString('true'),
     ALLOW_DEMO_ROLE_SWITCH: booleanString('false'),
+    ALLOW_SYNCED_PASSKEYS: booleanString('false'),
     PASSKEY_BOOTSTRAP_TOKEN: z
       .string()
       .optional()
@@ -159,6 +160,7 @@ export interface Env {
   channelMode: 'mock' | 'live';
   demoMode: boolean;
   allowDemoRoleSwitch: boolean;
+  allowSyncedPasskeys: boolean;
   passkeyBootstrapToken?: string;
   loginPassword?: string;
   loginPasswordHash?: string;
@@ -214,6 +216,7 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
     channelMode: data.CHANNEL_MODE,
     demoMode: data.DEMO_MODE,
     allowDemoRoleSwitch: data.ALLOW_DEMO_ROLE_SWITCH,
+    allowSyncedPasskeys: data.ALLOW_SYNCED_PASSKEYS,
     passkeyBootstrapToken: data.PASSKEY_BOOTSTRAP_TOKEN,
     loginPassword: data.LOGIN_PASSWORD,
     loginPasswordHash: data.LOGIN_PASSWORD_HASH,

@@ -50,6 +50,7 @@ import {
 export interface AuthRoutesOptions {
   demoMode: boolean;
   allowDemoRoleSwitch: boolean;
+  allowSyncedPasskeys?: boolean;
   isProduction?: boolean;
   sessionSecret?: string;
   passkeyBootstrapToken?: string;
@@ -317,7 +318,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       expectedChallenge: challenge.challenge,
       expectedOrigin,
       expectedRpId: rpId,
-      rejectBackedUp: true,
+      rejectBackedUp: !options.allowSyncedPasskeys,
     });
     const ipMasked = maskClientIp(request.ip);
 
@@ -648,7 +649,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       expectedChallenge: challenge.challenge,
       expectedOrigin,
       expectedRpId: rpId,
-      rejectBackedUp: true,
+      rejectBackedUp: !options.allowSyncedPasskeys,
     });
     const ipMasked = maskClientIp(request.ip);
 

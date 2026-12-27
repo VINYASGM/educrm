@@ -280,9 +280,13 @@ export function LoginPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
                 <span className="glass-recessed inline-flex h-7 w-7 items-center justify-center rounded-full">
-                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isPasswordMode ? (
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
                 </span>
-                Passkey access
+                {isPasswordMode ? 'Workspace sign-in' : 'Passkey access'}
               </div>
               <h1
                 id="signin-title"
@@ -291,7 +295,9 @@ export function LoginPage() {
                 Sign in to EduCRM
               </h1>
               <p className="max-w-[40ch] text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-                Verify your account and workstation passkey to resume your admissions desk.
+                {isPasswordMode
+                  ? 'Use your work email and password to resume your admissions desk.'
+                  : 'Verify your account and workstation passkey to resume your admissions desk.'}
               </p>
             </div>
 
@@ -536,7 +542,11 @@ export function LoginPage() {
               </p>
               <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Need access? Ask your floor admin to enrol this workstation passkey.</span>
+                <span>
+                  {isPasswordMode
+                    ? 'Need an account? Ask your floor admin to provision access.'
+                    : 'Need access? Ask your floor admin to enrol this workstation passkey.'}
+                </span>
               </p>
             </div>
           </div>

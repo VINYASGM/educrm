@@ -20,6 +20,8 @@ services:
         value: "false"
       - key: ALLOW_DEMO_ROLE_SWITCH
         value: "false"
+      - key: ALLOW_SYNCED_PASSKEYS
+        value: "true"
       - key: PASSKEY_BOOTSTRAP_TOKEN
         sync: false
       - key: LOGIN_PASSWORD

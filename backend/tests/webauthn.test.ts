@@ -175,6 +175,23 @@ describe('webauthn primitives', () => {
     mocks.verifyRegistrationResponse.mockResolvedValueOnce({
       verified: true,
       registrationInfo: {
+        credential: { id: 'cred-synced', publicKey: new Uint8Array([9, 8, 7]), counter: 0 },
+        credentialDeviceType: 'multiDevice',
+        credentialBackedUp: true,
+      },
+    });
+    const allowedSynced = await verifyPasskeyRegistration({
+      response: SAMPLE_REG_RESPONSE,
+      expectedChallenge: 'chal',
+      expectedOrigin: 'http://localhost:5173',
+      expectedRpId: 'localhost',
+      rejectBackedUp: false,
+    });
+    expect(allowedSynced.credentialId).toBe('cred-synced');
+
+    mocks.verifyRegistrationResponse.mockResolvedValueOnce({
+      verified: true,
+      registrationInfo: {
         credential: { id: 'cred-2', publicKey: new Uint8Array([4, 5, 6]), counter: 1 },
         credentialDeviceType: 'singleDevice',
         credentialBackedUp: false,

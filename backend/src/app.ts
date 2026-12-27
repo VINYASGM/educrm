@@ -107,6 +107,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(authRoutes, {
     demoMode: env.demoMode,
     allowDemoRoleSwitch: env.allowDemoRoleSwitch,
+    allowSyncedPasskeys: env.allowSyncedPasskeys,
     isProduction: env.nodeEnv === 'production',
     sessionSecret: env.sessionSecret,
     passkeyBootstrapToken: env.passkeyBootstrapToken,
