@@ -20,7 +20,7 @@ EduCRM targets Indian higher education, online-degree agencies, EdTech inside-sa
 ---
 
 ### 3. Mandatory (Must-Have) Requirements
-1. **Office-Network & Registered-Device Access Gate**: Dual verification requiring approved office network egress (multi-IP allowlist / router tunnel) AND cryptographically enrolled office device (non-synced hardware-bound WebAuthn passkey). Includes 4-hour dual-approved Emergency Failover Pass and shared-workstation session isolation.
+1. **Office-Network & Registered-Device Access Gate**: Dual verification requiring approved office network egress (multi-IP allowlist / router tunnel) AND cryptographically enrolled office device (non-synced hardware-bound WebAuthn passkey). Includes 4-hour dual-approved Emergency Failover Pass and shared-workstation session isolation. *(Option 1 demo also supports env-gated per-role `scrypt` Email & Password sign-in alongside optional/synced passkeys.)*
 2. **Server-Enforced Contact Masking & Tokenized Actions**: Phones, alternate numbers, emails, and govt IDs (Aadhaar/PAN/APAAR) masked server-side prior to browser delivery. Actions execute via opaque lead tokens; includes "Blind Add Alternate Contact" and last-4 verification hints.
 3. **Bulk Export, Print & Copy-Exfiltration Block**: Zero CSV/Excel export for counsellors/TLs; pagination/query caps; disabled bulk copy/print on PII tables; role-gated, dual-approved, watermarked exports for Admins/DPOs only.
 4. **Immutable View-Level & Action Audit Log (1-Year Floor)**: Append-only, tamper-evident log capturing every view, timeline open, audio play, doc preview, search, edit, stage transition, login, and denied access for ≥1 year (India-resident).

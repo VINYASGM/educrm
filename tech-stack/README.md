@@ -2,7 +2,7 @@
 
 EduCRM is a **zero-exfiltration, DPDP-ready admissions CRM** built with TypeScript end-to-end. Student PII stays encrypted server-side in PostgreSQL; the browser only receives masked values (`+91 ••••••4821`) and opaque tokens (`tok_8f2a9c`).
 
-## What we built
+## What I built
 
 - **Tri-pane admissions desk** (`/queue`, `/inbox`) — priority queue, 7-channel timeline, composer, masked inspector, softphone & 2-click disposition
 - **Pipeline & scheduling** (`/pipeline`, `/calendar`) — Action Table, Kanban board, callbacks, video slots & buddy coverage

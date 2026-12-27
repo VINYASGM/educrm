@@ -10,7 +10,6 @@ Open **[educrm.vinyas-devarmane5.workers.dev/login](https://educrm.vinyas-devarm
 
 > **Heads up — cold start (~30 s):** The API runs on Render's free tier. If it has been idle, the first request may take **~30 seconds** to wake up (the app shows a waking banner automatically).
 
-- **Public Walk-In QR form (no login):** [educrm.vinyas-devarmane5.workers.dev/walk-in](https://educrm.vinyas-devarmane5.workers.dev/walk-in)
 - **API health check:** [educrm-api-ckca.onrender.com/health/live](https://educrm-api-ckca.onrender.com/health/live) · [Readiness](https://educrm-api-ckca.onrender.com/health/ready)
 
 ## Demo credentials
@@ -35,7 +34,6 @@ Use the **Email & Password** tab on the login page. To see **every screen**, pic
 | [`/calendar`](https://educrm.vinyas-devarmane5.workers.dev/calendar) | Callbacks, video slots, QR launcher & buddy coverage |
 | [`/analytics`](https://educrm.vinyas-devarmane5.workers.dev/analytics) | Floor Pulse, 48 h Stuck-Lead Radar & CPA funnel *(Lead/Manager/DPO)* |
 | [`/security`](https://educrm.vinyas-devarmane5.workers.dev/security?tab=audit) | [Audit Log](https://educrm.vinyas-devarmane5.workers.dev/security?tab=audit) · [Devices & Passkeys](https://educrm.vinyas-devarmane5.workers.dev/security?tab=devices) · [DPDP Ledger](https://educrm.vinyas-devarmane5.workers.dev/security?tab=dpdp) · [UEBA Radar](https://educrm.vinyas-devarmane5.workers.dev/security?tab=ueba) *(Manager/DPO)* |
-| [`/walk-in`](https://educrm.vinyas-devarmane5.workers.dev/walk-in) | Mobile Walk-In QR check-in with DPDP notice *(no login)* |
 
 ## Run locally (optional)
 
@@ -69,4 +67,4 @@ Open `http://localhost:5173`, pick any role on `/login`, and click **Sign in wit
 
 ## Docs
 
-[Tech Stack & UML](tech-stack/README.md) · [PRD.md](PRD.md) · [TRD.md](TRD.md) · [Architecture.md](Architecture.md) · [DESIGN.md](DESIGN.md) · [ToDo.md](ToDo.md) · [State.md](State.md) · [context.md](context.md) · [Deployment Runbook](docs/deploy-option1.md) · [ADRs](docs/adr/) · [Backend](backend/README.md) · [Frontend](frontend/README.md)
+[Tech Stack](tech-stack/README.md) · [PRD.md](PRD.md) · [TRD.md](TRD.md) · [Architecture.md](Architecture.md) · [DESIGN.md](DESIGN.md) · [ToDo.md](ToDo.md) · [State.md](State.md) · [context.md](context.md) · [ADRs](docs/adr/) · [Backend](backend/README.md) · [Frontend](frontend/README.md)

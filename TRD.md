@@ -4,7 +4,7 @@
 
 ### 1. Stack & Boundary Status
 - **Runtime / Framework (`ADR-0012`)**:
-  - **Backend (`backend/`)**: Node.js 22+, Fastify 5, TypeScript (NodeNext, strict), Drizzle ORM, PostgreSQL 16 (Neon `ap-southeast-1` synthetic demo / Docker local), `@simplewebauthn/server` v14.2.1 + `scrypt` password auth, Zod, Pino, Vitest (**28/28 unit/API suites, 187/187 tests passing** excluding `db.integration.test.ts` which requires `TEST_DATABASE_URL`).
+  - **Backend (`backend/`)**: Node.js 22+, Fastify 5, TypeScript (NodeNext, strict), Drizzle ORM, PostgreSQL 16 (Neon `ap-southeast-1` synthetic demo / Docker local), `@simplewebauthn/server` v14.2.1 + per-role `scrypt` password auth, Zod 3, Pino 10, Vitest 3 (**28/28 unit/API suites, 188/188 tests passing** excluding `db.integration.test.ts` which requires `TEST_DATABASE_URL`).
   - **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS v4 (code-split via `React.lazy` + `manualChunks`), `@simplewebauthn/browser` v14.2.0 + Email/Password login tab, `vite.config.ts` production default `VITE_API_MODE=live` (overrideable via env), Cloudflare Workers same-origin `/api/*` proxy (`frontend/worker/index.ts` → `functions/api/[[path]].ts`), Vitest (**12/12 suites, 79/79 tests passing**, `build` zero >500 kB warnings, `lint:ui` clean).
 - **Gateway Integration Strategy**: Pluggable adapter interfaces for all 7 channels, defaulting to **mock/sandbox adapters** (`CHANNEL_MODE=mock`) with `ephemeralSandboxStorage` so local development and Option 1 cloud demo run at zero telecom cost.
 - **Multi-Tenancy**: `tenant_id` scoping enforced across all 22 PostgreSQL tables via `FORCE ROW LEVEL SECURITY` and transaction-local `set_config('app.tenant_id', ..., true)`. Runtime `DATABASE_URL` must use a `NOBYPASSRLS` role (`educrm_app`, SQL in `docs/deploy-option1.md`).
@@ -35,7 +35,7 @@
 ---
 
 ### 4. Security & Regulatory Controls
-- **Authentication**: W3C WebAuthn non-synced hardware-bound passkeys + multi-IP egress verification + 4h dual-approved Emergency Failover Pass.
+- **Authentication**: W3C WebAuthn passkeys (non-synced hardware-bound by default; `ALLOW_SYNCED_PASSKEYS` toggle and env-gated `PASSKEY_BOOTSTRAP_TOKEN` first-enrolment flow) + env-gated per-role `scrypt` Email & Password sign-in (`LOGIN_PASSWORD_COUNSELLOR` / `_TEAM_LEAD` / `_MANAGER` / `_DPO` with shared `LOGIN_PASSWORD` / `LOGIN_PASSWORD_HASH` fallback) + multi-IP egress verification + 4h dual-approved Emergency Failover Pass.
 - **Masking**: Server-side serialization only (`+91 ••••••4821`, `r•••@gmail.com`). Opaque lead tokens for all channel invocations.
 - **DPDP Lifecycle**: `Active` → `Tombstoned / Compliance-Quarantined` (hidden from counsellors, hashed into re-import suppression blocklist) → `Cryptographically Purged` on Day 366.
 - **TRAI / Meta Guardrails**: Calling window enforcement (9 AM–9 PM configurable), DND/NCPR checks, `#url#`/`#cbn#` validation, GSM-7 vs. Unicode SMS part counter, 75-day template inactivity alerts, WhatsApp 24h CSW timer & dual-WABA isolation.

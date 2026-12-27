@@ -1,39 +1,51 @@
-# EduCRM Frontend Skeleton
+# EduCRM Frontend
 
-Directory scaffold for the EduCRM frontend (Zero-Exfiltration, DPDP-Ready Omnichannel Admissions CRM).
+React 19 + TypeScript + Vite 6 + Tailwind CSS v4 frontend for EduCRM (Zero-Exfiltration, DPDP-Ready Omnichannel Admissions CRM).
 
-See the active 5-part implementation plan for detailed specs, contracts, visual tokens, and verification gates.
+## Local setup & scripts
+
+- `vite.config.ts` defaults `VITE_API_MODE` to `mock` in `npm run dev` (zero backend required) and `live` in `npm run build`.
+- In dev with a local backend, run `$env:VITE_API_MODE="live"; npm run dev` (PowerShell) or `VITE_API_MODE=live npm run dev` (macOS/Linux); Vite proxies `/api` to `http://127.0.0.1:4000`.
+
+| Script | Purpose |
+| :--- | :--- |
+| `npm run dev` | Start Vite dev server on `:5173` |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run build` | Typecheck + production bundle (`dist/`) |
+| `npm test` | Vitest suite (`12` test files) |
+| `npm run lint:ui` | UI accessibility & hygiene check (`../scripts/ui-lint-hook.js`) |
 
 ## Folder Map
 
-| Path | Owning Part | Responsibility |
-| :--- | :--- | :--- |
-| `public/` | Part 1 | Static assets and self-hosted font/icon files (no student PII assets). |
-| `tokens/` | Part 1 | W3C DTCG 2025.10 design token sources (`primitive.tokens.json`, `semantic.light.tokens.json`). |
-| `src/app/` | Part 1 | Router configuration, route guards (role-based), shell layout, error boundaries, providers. |
-| `src/styles/` | Part 1 | CSS `@layer` cascade (`reset`, `tokens`, `base`, `utilities`), focus-visible & reduced-motion rules. |
-| `src/types/` | Part 1 | Branded zero-exfiltration types (`OpaqueLeadToken`, `MaskedPhone`, `MaskedEmail`) and domain schemas. |
-| `src/lib/` | Part 1 | Pure helpers: GSM-7/Unicode SMS counter, SLA/CSW timers, formatting, `cn()`, URL query state helpers. |
-| `src/hooks/` | Part 1–2 | Shared React hooks (`useKeyboardShortcuts`, `useUrlState`, `useLiveTimer`, `useAuditLog`, `useReducedMotion`). |
-| `src/services/` | Part 1 | Pluggable 7-channel, auth/passkey, DPDP ledger, and append-only audit adapter interfaces. |
-| `src/services/mock/` | Part 1 | Zero-cost sandbox fixtures (explicitly labelled demo data) and in-memory audit emitter. |
-| `src/components/ui/` | Part 1 | Accessible headless/styled primitives (`Button`, `Badge`, `Chip`, `Input`, `Tabs`, `Drawer`, `Dialog`, `Popover`, `Tooltip`, `Skeleton`, `Toast`, `WatermarkOverlay`). |
-| `src/components/layout/` | Part 1 | Role-adaptive slim left rail (`60/224px`), `48px` global action bar, Security Posture Pill, Demo Role Switcher. |
-| `src/features/command/` | Part 1 | `⌘ K` Command Palette (scoped search emitting audit events, quick navigation & actions). |
-| `src/features/queue/` | Part 2 | Ranked Focus Queue pane (`288px`), SLA / WA `<2h` filters, `J`/`K` stepping. |
-| `src/features/timeline/` | Part 2 | Unified 7-channel chronological feed, day grouping, inline no-download audio player mock. |
-| `src/features/composer/` | Part 2 | Contextual composer (WA 24h CSW + template recovery, SMS DLT/GSM-7 counter, Email, Chat, amber Internal Note). |
-| `src/features/inspector/` | Part 2 | Collapsible right rail (`308px`): masked contact, Blind Add Alt #, consent/minor badges, household links, approved fee co-pilot, watermarked docs. |
-| `src/features/softphone/` | Part 3 | Persistent dockable floating WebRTC softphone strip + TL listen/whisper/barge badge. |
-| `src/features/disposition/` | Part 3 | Non-blocking slide-over 2-click post-call disposition drawer + `10s` Undo. |
-| `src/features/walkin/` | Part 3 | Mobile-first (`320–390px`) Walk-In Desk QR form, multilingual DPDP Rule 3 notice, offline write-only queue. |
-| `src/features/pipeline/` | Part 4 | Dual-view Pipeline: virtualized fast Action Table default + toggleable Kanban Board. |
-| `src/features/calendar/` | Part 4 | Callback schedule, video slots, Walk-In QR launcher, leave buddy-coverage UI. |
-| `src/features/analytics/` | Part 4 | TL/Manager dashboards: Live Floor Pulse, 48h Stuck-Lead Radar, CPA funnel SVG. |
-| `src/features/security/` | Part 4 | Device/IP registry, 4h Emergency Failover Pass, DPDP Rule 8(3) ledger, Lite UEBA radar, live Audit Log explorer. |
-| `tests/` | Part 5 | Unit tests for SMS counter, timers, masking types, queue ranking, and E2E/a11y smoke specs. |
+| Path | Responsibility |
+| :--- | :--- |
+| `worker/` & `functions/` | Cloudflare Workers Static Assets entrypoint & same-origin `/api/*` proxy (forwards cookies & SSE unbuffered) |
+| `public/` | Static assets, `_headers` (CSP), `_redirects`, `theme-init.js` (no student PII assets) |
+| `tokens/` | W3C DTCG 2025.10 design token sources (`primitive`, `semantic.light`, `semantic.dark`) |
+| `src/app/` | Router (`RequireAuth` + `RequireRole`), lazy routes, `AppContext`, error boundaries |
+| `src/styles/` | CSS `@layer` cascade, Liquid Glass optics (`glass.css`), focus-visible & reduced-motion rules |
+| `src/types/` | Branded zero-exfiltration types (`OpaqueLeadToken`, `MaskedPhone`, `MaskedEmail`) & domain schemas |
+| `src/lib/` | Pure helpers: `liquidOptics`, `springPhysics`, `dpdp`, `webauthn`, `authNavigation`, SMS counter, timers, `cn()` |
+| `src/hooks/` | Shared React hooks (`useLiquidSurface`, `useKeyboardShortcuts`, `useUrlState`, `useLiveTimer`, `useReducedMotion`) |
+| `src/services/` | Live API client (`apiClient.ts`) & zero-cost mock fixtures (`src/services/mock/`) |
+| `src/components/ui/` | Accessible glass primitives (`Button`, `Badge`, `GlassSelect`, `LiquidBackdrop`, `Toast`, `WatermarkOverlay`, etc.) |
+| `src/components/layout/` | Role-adaptive slim left rail, `48px` global bar, Security Posture Pill, `UserMenu` |
+| `src/features/auth/` | `LoginPage` (`Email & Password | Passkey (Optional)` toggle + first-passkey bootstrap UI) |
+| `src/features/command/` | Inline `⌘ K` search bar & floating results panel |
+| `src/features/queue/` | Ranked Focus Queue, SLA / WA `<2h` filters, `TriPaneWorkspace` |
+| `src/features/timeline/` | Unified 7-channel chronological feed & inline no-download audio player |
+| `src/features/composer/` | Contextual composer (WA 24h CSW + template recovery, DLT SMS counter, amber Internal Note) |
+| `src/features/inspector/` | Collapsible right rail (masked contact, Blind Add Alt #, DPDP consent, household, vault, watermarked docs) |
+| `src/features/softphone/` | Floating WebRTC softphone bar + TL listen/whisper/barge badge |
+| `src/features/disposition/` | 2-click post-call disposition drawer + `10s` Undo |
+| `src/features/walkin/` | Mobile-first Walk-In Desk QR form, multilingual DPDP notice, offline queue |
+| `src/features/pipeline/` | Dual-view Pipeline: Action Table default + toggleable Kanban Board |
+| `src/features/calendar/` | Callback schedule, video slots, Walk-In QR launcher, leave buddy-coverage |
+| `src/features/analytics/` | TL/Manager dashboards: Live Floor Pulse, 48h Stuck-Lead Radar, CPA funnel |
+| `src/features/security/` | Devices & Passkeys, 4h Failover Pass, DPDP Rule 8(3) ledger, UEBA radar, Audit Log explorer |
+| `tests/` | Unit & component tests (SMS counter, timers, DPDP guard, optics, springs, WebAuthn, LoginPage) |
 
 ## Invariants
 - UI components accept only branded `OpaqueLeadToken`, `MaskedPhone`, and `MaskedEmail` types—never raw PII fields.
-- Every view/search/call/doc-preview/stage-change emits an append-only audit entry through `src/services/`.
+- Live mode starts empty with zero fixture leakage and hydrates strictly from the backend API.
 - No `transition: all`, no `outline: none` without `:focus-visible`, no zoom lock, no blocking `onPaste`, no click handlers on `<div>`/`<span>` (`scripts/ui-lint-hook.js`).

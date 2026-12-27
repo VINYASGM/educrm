@@ -1,7 +1,7 @@
 # EduCRM Option 1 Deployment Runbook (Zero-Card Demo Stack)
 
 **Stack**:
-- **Frontend**: Cloudflare Pages (`frontend/`, build `npm run build`, output `dist/`, Pages Function proxy `functions/api/[[path]].ts`)
+- **Frontend**: Cloudflare Workers Static Assets (`wrangler.jsonc`, `frontend/`, build `npm run build`, output `dist/`, proxy `frontend/worker/index.ts` → `functions/api/[[path]].ts`)
 - **Backend**: Render Free Web Service (`render.yaml`, Node.js 22, Fastify 5, Drizzle ORM, `region: singapore`)
 - **Database**: Neon Free Tier PostgreSQL 16 (`aws-ap-southeast-1` Singapore, pooled `DATABASE_URL` + unpooled `DIRECT_URL`)
 
@@ -92,11 +92,11 @@ node -e "console.log('WEBHOOK_SIGNING_SECRET=' + require('crypto').randomBytes(3
 
 ## 3. Deploy Render Free Web Service (`render.yaml`)
 
-1. Push branch `feat/backend-option1-deploy` (or merge via PR to `master`).
+1. Push to `feat/initial-educrm` (or merge via PR to `master`).
 2. In Render → **New → Blueprint**, point to this repository. Render reads [`render.yaml`](../render.yaml):
    - Service: `educrm-api` (`runtime: node`, `region: singapore`, `plan: free`)
    - Root dir: `backend`
-   - Build: `npm ci && npm run build`
+   - Build: `npm ci --include=dev && npm run build`
    - Start: `npm start`
    - Health check: `/health/live` (returns instant `200` without waking Neon)
 3. Populate the `sync: false` secrets in Render:
@@ -109,31 +109,33 @@ node -e "console.log('WEBHOOK_SIGNING_SECRET=' + require('crypto').randomBytes(3
    | `SESSION_SECRET` | ≥32 random chars |
    | `WEBHOOK_SIGNING_SECRET` | ≥32 random chars |
    | `DEFAULT_TENANT_ID` | `00000000-0000-4000-8000-000000000001` (matches seed) |
-   | `CORS_ORIGIN` | `https://<your-project>.pages.dev` |
-   | `WEBAUTHN_RP_ID` | `<your-project>.pages.dev` |
-   | `WEBAUTHN_ORIGIN` | `https://<your-project>.pages.dev` |
-4. Note the deployed origin: `https://educrm-api.onrender.com` (or your assigned `*.onrender.com` URL).
+   | `LOGIN_PASSWORD_COUNSELLOR` / `_TEAM_LEAD` / `_MANAGER` / `_DPO` | Optional per-role password (≥8 chars) or `scrypt:` hash |
+   | `LOGIN_PASSWORD` / `LOGIN_PASSWORD_HASH` | Optional shared fallback password or `scrypt:` hash |
+   | `PASSKEY_BOOTSTRAP_TOKEN` | Optional ≥24-char token for first-passkey bootstrap |
+   | `ALLOW_SYNCED_PASSKEYS` | `true` in `render.yaml` demo (set `false` for hardware-only) |
+   | `OFFICE_IP_ALLOWLIST` | `0.0.0.0/0,::/0` in demo (replace with office CIDRs in prod) |
+   | `CORS_ORIGIN` | `https://educrm.vinyas-devarmane5.workers.dev` (or your origin) |
+   | `WEBAUTHN_RP_ID` | `educrm.vinyas-devarmane5.workers.dev` |
+   | `WEBAUTHN_ORIGIN` | `https://educrm.vinyas-devarmane5.workers.dev` |
+4. Note the deployed origin: `https://educrm-api-ckca.onrender.com` (or your assigned `*.onrender.com` URL).
 5. Probe health:
    - `GET https://<service>.onrender.com/health/live` → `200 {"status":"ok"}`
    - `GET https://<service>.onrender.com/health/ready` → `200 {"status":"ok"}`
 
 > **Render Free-Tier Cold Starts & Jobs**
-> Render spins down idle free web services. The frontend handles up to `75 s` cold starts with a waking banner (`apiClient.ts`). After wake-up, a `manager` or `dpo` can trigger idempotent catch-up sweeps via `POST /api/v1/admin/jobs/run`.
+> Render spins down idle free web services (`~30 s` typical wake-up, frontend tolerates up to `75 s` with a waking banner in `apiClient.ts`). After wake-up, a `manager` or `dpo` can trigger idempotent catch-up sweeps via `POST /api/v1/admin/jobs/run`.
 
 ---
 
-## 4. Deploy Cloudflare Pages (`frontend/`)
+## 4. Deploy Cloudflare Workers Static Assets (`wrangler.jsonc`)
 
-1. In Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
+1. Connect the GitHub repository (`feat/initial-educrm`) in **Cloudflare Dashboard → Workers & Pages** (uses [`wrangler.jsonc`](../wrangler.jsonc)).
 2. Configure build settings:
-   - **Root directory**: `frontend`
-   - **Build command**: `npm run build`
-   - **Build output directory**: `dist`
-   - **Node version**: `22` (via `NODE_VERSION=22` env var if needed)
-3. Set environment variables:
-   - `VITE_API_MODE=live` (build-time; omit or set `mock` to run standalone without backend)
-   - `BACKEND_ORIGIN=https://<service>.onrender.com` (runtime secret/var for `functions/api/[[path]].ts`, no trailing slash)
-4. Verify included files are deployed:
+   - **Build command**: `cd frontend && npm ci && npm run build` (`vite.config.ts` defaults production builds to `VITE_API_MODE=live`)
+   - **Assets directory**: `./frontend/dist` (`not_found_handling: "single-page-application"`)
+   - **Worker entrypoint**: `./frontend/worker/index.ts` (`run_worker_first: ["/api/*"]`)
+   - **Var**: `BACKEND_ORIGIN` set in `wrangler.jsonc` (`https://educrm-api-ckca.onrender.com`, no trailing slash)
+3. Verify included files are deployed:
    - `frontend/public/_redirects` (`/*  /index.html  200`) — prevents 404 on SPA reloads such as `/walk-in` and `/security?tab=audit`.
    - `frontend/public/_headers` — CSP, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, immutable `/assets/*`.
    - `frontend/functions/api/[[path]].ts` — same-origin proxy preserving cookies and streaming SSE (`/api/v1/stream`) unbuffered.
@@ -142,7 +144,7 @@ node -e "console.log('WEBHOOK_SIGNING_SECRET=' + require('crypto').randomBytes(3
 
 ## 5. Production Readiness Checklist & Post-Deploy Verification
 
-- [ ] `https://<project>.pages.dev/walk-in` and `/security?tab=audit` reload with HTTP `200` (no 404).
+- [ ] `https://educrm.vinyas-devarmane5.workers.dev/walk-in` and `/security?tab=audit` reload with HTTP `200` (no 404).
 - [ ] `GET /api/v1/leads` without cookie returns RFC 9457 `401`.
 - [ ] Authenticated cookie carries `HttpOnly; SameSite=Strict; Secure`.
 - [ ] `GET /api/v1/leads/export` returns `403` and appends `EXPORT_DENIED` in `audit_log`.
@@ -152,7 +154,7 @@ node -e "console.log('WEBHOOK_SIGNING_SECRET=' + require('crypto').randomBytes(3
 
 ## 6. Known Deferred Items (Before Pilot / Production)
 
-- **Migration `0003_lean_mockingbird.sql`**: Re-run `npm run db:migrate` against Neon before using WebAuthn login/enrollment so `audit_log_action_check` allows `DEVICE_ENROLLED`, `LOGIN_SUCCEEDED`, and `LOGIN_DENIED`.
-- **Optional `DEMO_MODE` login bootstrap**: `authRoutes` now provides full WebAuthn passkey registration (`/api/v1/auth/webauthn/register/{options,verify}`) and login (`/api/v1/auth/webauthn/login/{options,verify}`). A non-passkey demo-only bootstrap route is optional if you want to skip passkey setup on demo devices.
-- **Root `package.json` cleanup**: `@simplewebauthn/server` was also installed in the workspace root `package.json`; it is now declared in `backend/package.json` (required by Render `rootDir: backend`) and can be removed from root `package.json` anytime.
+- **Root `package.json` cleanup**: `@simplewebauthn/server` is also listed in workspace root `package.json`; it is already declared in `backend/package.json` (used by Render `rootDir: backend`) and can be removed from root.
+- **Manager display name sync**: `Meera Deshmukh` in `frontend/src/app/AppContext.tsx` vs `Anjali Menon` in `backend/src/db/seed.ts` (both emails map to `usr_manager`).
+- **Dependency audit**: Planned upgrade of `zod` v4 and `vitest` to clear `npm audit` warnings.
 - **India data residency**: Move Neon + API compute to Mumbai (`ap-south-1` / equivalent India region) prior to onboarding real student PII.
