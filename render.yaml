@@ -26,6 +26,14 @@ services:
         sync: false
       - key: LOGIN_PASSWORD
         sync: false
+      - key: LOGIN_PASSWORD_COUNSELLOR
+        sync: false
+      - key: LOGIN_PASSWORD_TEAM_LEAD
+        sync: false
+      - key: LOGIN_PASSWORD_MANAGER
+        sync: false
+      - key: LOGIN_PASSWORD_DPO
+        sync: false
       - key: LOGIN_PASSWORD_HASH
         sync: false
       - key: OFFICE_IP_ALLOWLIST

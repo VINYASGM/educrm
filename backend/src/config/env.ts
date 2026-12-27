@@ -76,6 +76,16 @@ const timeOfDay = (defaultValue: string) =>
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be a 24-hour HH:MM time in IST')
     .default(defaultValue);
 
+const optionalLoginPassword = () =>
+  z
+    .string()
+    .optional()
+    .transform((value) => (value !== undefined && value.trim().length > 0 ? value : undefined))
+    .refine(
+      (value) => value === undefined || value.startsWith('scrypt:') || value.length >= 8,
+      'Must be at least 8 characters (or a scrypt:<salt>:<hash> digest) when set',
+    );
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -110,14 +120,11 @@ const envSchema = z
         (value) => value === undefined || value.length >= 24,
         'Must be at least 24 characters when set',
       ),
-    LOGIN_PASSWORD: z
-      .string()
-      .optional()
-      .transform((value) => (value !== undefined && value.trim().length > 0 ? value : undefined))
-      .refine(
-        (value) => value === undefined || value.length >= 8,
-        'Must be at least 8 characters when set',
-      ),
+    LOGIN_PASSWORD: optionalLoginPassword(),
+    LOGIN_PASSWORD_COUNSELLOR: optionalLoginPassword(),
+    LOGIN_PASSWORD_TEAM_LEAD: optionalLoginPassword(),
+    LOGIN_PASSWORD_MANAGER: optionalLoginPassword(),
+    LOGIN_PASSWORD_DPO: optionalLoginPassword(),
     LOGIN_PASSWORD_HASH: z
       .string()
       .optional()
@@ -163,6 +170,10 @@ export interface Env {
   allowSyncedPasskeys: boolean;
   passkeyBootstrapToken?: string;
   loginPassword?: string;
+  loginPasswordCounsellor?: string;
+  loginPasswordTeamLead?: string;
+  loginPasswordManager?: string;
+  loginPasswordDpo?: string;
   loginPasswordHash?: string;
   officeIpAllowlist: string;
   corsOrigin: string;
@@ -219,6 +230,10 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
     allowSyncedPasskeys: data.ALLOW_SYNCED_PASSKEYS,
     passkeyBootstrapToken: data.PASSKEY_BOOTSTRAP_TOKEN,
     loginPassword: data.LOGIN_PASSWORD,
+    loginPasswordCounsellor: data.LOGIN_PASSWORD_COUNSELLOR,
+    loginPasswordTeamLead: data.LOGIN_PASSWORD_TEAM_LEAD,
+    loginPasswordManager: data.LOGIN_PASSWORD_MANAGER,
+    loginPasswordDpo: data.LOGIN_PASSWORD_DPO,
     loginPasswordHash: data.LOGIN_PASSWORD_HASH,
     officeIpAllowlist: data.OFFICE_IP_ALLOWLIST,
     corsOrigin: data.CORS_ORIGIN,

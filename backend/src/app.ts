@@ -14,6 +14,7 @@ import { analyticsRoutes } from './modules/analytics/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { hashPassword } from './modules/auth/passwordAuth.js';
+import type { UserRole } from './types/identity.js';
 import { calendarRoutes } from './modules/calendar/routes.js';
 import { dpdpRoutes } from './modules/dpdp/routes.js';
 import { healthRoutes } from './modules/health/routes.js';
@@ -101,8 +102,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(healthRoutes, { checkDatabase });
   await app.register(auditRoutes);
-  const loginPasswordHash =
-    env.loginPasswordHash ?? (env.loginPassword ? hashPassword(env.loginPassword) : undefined);
+  const toPasswordHash = (value: string | undefined): string | undefined =>
+    value === undefined ? undefined : value.startsWith('scrypt:') ? value : hashPassword(value);
+  const loginPasswordHash = env.loginPasswordHash ?? toPasswordHash(env.loginPassword);
+  const rolePasswordHashes: Partial<Record<UserRole, string>> = {};
+  for (const [role, value] of [
+    ['counsellor', env.loginPasswordCounsellor],
+    ['team_lead', env.loginPasswordTeamLead],
+    ['manager', env.loginPasswordManager],
+    ['dpo', env.loginPasswordDpo],
+  ] as const) {
+    const hash = toPasswordHash(value);
+    if (hash !== undefined) {
+      rolePasswordHashes[role] = hash;
+    }
+  }
 
   await app.register(authRoutes, {
     demoMode: env.demoMode,
@@ -112,6 +126,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     sessionSecret: env.sessionSecret,
     passkeyBootstrapToken: env.passkeyBootstrapToken,
     loginPasswordHash,
+    rolePasswordHashes: Object.keys(rolePasswordHashes).length > 0 ? rolePasswordHashes : undefined,
     secureCookies: env.nodeEnv === 'production',
     defaultTenantId: env.defaultTenantId,
     webauthnRpId: env.webauthnRpId,

@@ -55,6 +55,7 @@ export interface AuthRoutesOptions {
   sessionSecret?: string;
   passkeyBootstrapToken?: string;
   loginPasswordHash?: string;
+  rolePasswordHashes?: Partial<Record<UserRole, string>>;
   secureCookies: boolean;
   defaultTenantId?: string;
   webauthnRpId?: string;
@@ -114,7 +115,10 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       if (tenantId === undefined) {
         throw new ProblemError(500, 'missing-tenant-context', 'Default tenant is not configured.');
       }
-      if (!options.loginPasswordHash) {
+      const hasAnyRoleHash =
+        options.rolePasswordHashes !== undefined &&
+        Object.values(options.rolePasswordHashes).some((h) => h !== undefined);
+      if (!options.loginPasswordHash && !hasAnyRoleHash) {
         throw new ProblemError(
           403,
           'password-login-disabled',
@@ -124,11 +128,6 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
 
       const body = passwordLoginSchema.parse(request.body);
       const userCode = resolveUserCode(body.email);
-      const passwordOk = verifyPassword(body.password, options.loginPasswordHash);
-      if (!passwordOk) {
-        throw new ProblemError(401, 'invalid-credentials', 'Invalid email or password.');
-      }
-
       const ipMasked = maskClientIp(request.ip);
 
       const outcome = await fastify.withTenantTx({ tenantId }, async (client) => {
@@ -141,6 +140,11 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
         );
         const user = userRes.rows[0];
         if (user === undefined) {
+          throw new ProblemError(401, 'invalid-credentials', 'Invalid email or password.');
+        }
+
+        const expectedHash = options.rolePasswordHashes?.[user.role] ?? options.loginPasswordHash;
+        if (!expectedHash || !verifyPassword(body.password, expectedHash)) {
           throw new ProblemError(401, 'invalid-credentials', 'Invalid email or password.');
         }
 

@@ -137,4 +137,82 @@ describe('passwordAuth', () => {
     expect(auditActions).toContain('LOGIN_SUCCEEDED');
     await app.close();
   });
+
+  it('enforces per-role passwords when rolePasswordHashes is configured and falls back only when unset', async () => {
+    const roleMap: Record<string, { id: string; code: string; name: string; role: string; workstation_label: string }> = {
+      usr_riya: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', code: 'usr_riya', name: 'Riya Sharma', role: 'counsellor', workstation_label: 'BLR-DESK-14' },
+      usr_vikram: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', code: 'usr_vikram', name: 'Vikram Nair', role: 'team_lead', workstation_label: 'BLR-LEAD-02' },
+      usr_manager: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', code: 'usr_manager', name: 'Anjali Menon', role: 'manager', workstation_label: 'BLR-MGR-01' },
+      usr_arjun: { id: USER_ID, code: 'usr_arjun', name: 'Arjun Verma', role: 'dpo', workstation_label: 'BLR-SEC-01' },
+    };
+    const { pool } = makePool((sql, params) => {
+      if (sql.includes('FROM users')) {
+        const code = String(params?.[1] ?? '');
+        const user = roleMap[code];
+        return { rows: user ? [{ ...user, tenant_id: TENANT_ID, is_active: true }] : [], rowCount: user ? 1 : 0 };
+      }
+      if (sql.includes('FROM failover_passes')) return { rows: [], rowCount: 0 };
+      if (sql.includes('FROM devices')) return { rows: [], rowCount: 0 };
+      if (sql.includes('INSERT INTO devices')) return { rows: [{ id: DEVICE_ID }], rowCount: 1 };
+      if (sql.includes('INSERT INTO sessions')) return { rows: [{ id: SESSION_ID }], rowCount: 1 };
+      if (sql.includes('INSERT INTO audit_log')) return { rows: [{ id: 'aud-1' }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    });
+
+    const app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
+    await app.register(rlsContextPlugin, { pool });
+    await app.register(csrfPlugin);
+    await app.register(authRoutes, {
+      demoMode: false,
+      allowDemoRoleSwitch: false,
+      isProduction: true,
+      sessionSecret: SESSION_SECRET,
+      rolePasswordHashes: {
+        counsellor: hashPassword('EduCRM-Counsellor!26'),
+        team_lead: hashPassword('EduCRM-Lead!26'),
+        dpo: hashPassword('EduCRM-DPO!26'),
+      },
+      loginPasswordHash: hashPassword('FallbackPass!26'),
+      secureCookies: true,
+      defaultTenantId: TENANT_ID,
+      officeIpAllowlist: ['0.0.0.0/0'],
+    });
+
+    // Own role password succeeds
+    const dpoOk = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email: 'arjun.verma@educrm.local', password: 'EduCRM-DPO!26' },
+    });
+    expect(dpoOk.statusCode).toBe(200);
+    expect(dpoOk.json()).toMatchObject({ role: 'dpo' });
+
+    // Another role's password fails
+    const crossRole = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email: 'arjun.verma@educrm.local', password: 'EduCRM-Counsellor!26' },
+    });
+    expect(crossRole.statusCode).toBe(401);
+
+    // Fallback hash does NOT override a configured role password
+    const fallbackBlocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email: 'riya.sharma@educrm.local', password: 'FallbackPass!26' },
+    });
+    expect(fallbackBlocked.statusCode).toBe(401);
+
+    // Unconfigured role falls back to loginPasswordHash
+    const mgrFallback = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email: 'meera.deshmukh@educrm.local', password: 'FallbackPass!26' },
+    });
+    expect(mgrFallback.statusCode).toBe(200);
+    expect(mgrFallback.json()).toMatchObject({ role: 'manager' });
+
+    await app.close();
+  });
 });
