@@ -1,0 +1,454 @@
+@layer components {
+  /* =====================================================================
+     EduCRM True Monochromatic Liquid Glassmorphism Layer
+     - ZERO color gradients anywhere on canvas, panes, cards, or buttons.
+     - Pure optical translucency, real Snell SVG refraction displacement,
+       bright Fresnel rim bevels, generous continuous-curve radii, and
+       analytical damped-harmonic spring motion (`linear(...)`).
+     ===================================================================== */
+
+  .liquid-svg-defs {
+    position: fixed;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  /* Quiet monochromatic architectural studio backdrop behind every route */
+  .liquid-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background-color: var(--stage-base);
+    contain: strict;
+  }
+
+  /* Single subtle tonal upper horizon glass shelf (no hue shift, pure shade) */
+  .liquid-horizon {
+    position: absolute;
+    inset: -12% -10% auto -10%;
+    height: 44vh;
+    background-color: var(--stage-horizon-top);
+    border-radius: 0 0 50% 50%;
+    filter: blur(76px);
+    transform: translate3d(0, 0, 0);
+  }
+
+  /* Soft monochromatic translucent optical discs giving real refraction depth */
+  .liquid-disc {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(68px);
+    will-change: transform;
+  }
+
+  .liquid-disc-a {
+    top: 12%;
+    left: 6%;
+    width: 44vmax;
+    height: 44vmax;
+    background-color: var(--stage-disc-light);
+    animation: liquid-orbit-a 28s ease-in-out infinite alternate;
+  }
+
+  .liquid-disc-b {
+    bottom: -14%;
+    right: -6%;
+    width: 52vmax;
+    height: 48vmax;
+    background-color: var(--stage-disc-light);
+    animation: liquid-orbit-b 34s ease-in-out infinite alternate;
+  }
+
+  .liquid-disc-c {
+    top: 28%;
+    right: 22%;
+    width: 34vmax;
+    height: 34vmax;
+    background-color: var(--stage-disc-slate);
+    animation: liquid-orbit-c 31s ease-in-out infinite alternate;
+  }
+
+  /* Ultra-fine optical frosted grain (eliminates 8-bit banding) */
+  .liquid-optical-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.022;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 140px 140px;
+  }
+
+  /* Foreground app root sits cleanly above the fixed monochrome stage */
+  #root {
+    position: relative;
+    z-index: 1;
+    min-height: 100dvh;
+  }
+
+  /* ---- Pure Colorless 4-Tier Optical Glass Materials (NO gradients) ---- */
+
+  /* Tier 1: Thin recessed glass (floating rail, queue rail, kanban columns) */
+  .glass-recessed {
+    background-color: var(--glass-fill-recessed);
+    backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-inset-glow), var(--shadow-glass-sm);
+  }
+
+  /* Tier 2: Primary floating glass sheet (top bar, timeline pane, inspector, tables) */
+  .glass-pane {
+    background-color: var(--glass-fill-pane);
+    backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-sat));
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-inset-glow), var(--shadow-glass-md);
+  }
+
+  /* Tier 2b: Floating rounded glass card (queue rows, timeline bubbles, KPI cards) */
+  .glass-card {
+    position: relative;
+    background-color: var(--glass-fill-card);
+    backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-inset-glow), var(--shadow-glass-sm);
+    transition:
+      transform var(--dur-spring-tactile) var(--ease-spring-tactile),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard);
+  }
+
+  .glass-card-selected {
+    background-color: var(--glass-fill-active);
+    border-color: var(--glass-edge-bright);
+    box-shadow: var(--glass-inset-lens), var(--shadow-glass-md);
+  }
+
+  /* Tier 3: Thick floating optical lens (modals, command palette, drawer, walk-in card) */
+  .glass-lens {
+    position: relative;
+    background-color: var(--glass-fill-lens);
+    backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-sat-lens));
+    -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-sat-lens));
+    border: 1px solid var(--glass-edge-outer);
+    box-shadow: var(--glass-inset-lens), var(--shadow-floating);
+  }
+
+  /* Real Achromatic Snell's Law SVG Displacement Rim (progressive @supports guard) */
+  @supports (backdrop-filter: url(#liquid-refract-lens)) {
+    .glass-lens-refract {
+      backdrop-filter: blur(22px) saturate(130%) url(#liquid-refract-lens);
+      -webkit-backdrop-filter: blur(22px) saturate(130%) url(#liquid-refract-lens);
+    }
+
+    .glass-pill-refract {
+      backdrop-filter: blur(18px) saturate(125%) url(#liquid-refract-pill);
+      -webkit-backdrop-filter: blur(18px) saturate(125%) url(#liquid-refract-pill);
+    }
+  }
+
+  /* Tier 4: Warm Sand Translucent Glass (Internal-only notes isolation, flat alpha) */
+  .glass-note {
+    background-color: var(--note-surface);
+    backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-sat));
+    border: 1px solid var(--note-border-subtle);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.56),
+      inset 0 -1px 0 oklch(0.45 0.08 72 / 0.12),
+      var(--shadow-glass-sm);
+  }
+
+  /* Full-capsule frosted glass pills & icon buttons */
+  .glass-pill {
+    background-color: var(--glass-fill-pill);
+    backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-inset-glow), var(--shadow-glass-sm);
+    transition:
+      transform var(--dur-spring-tactile) var(--ease-spring-tactile),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  /* Incompressible droplet press physics (conserves 2D area: sx * sy ~= 1) */
+  .glass-pill:active:not(:disabled),
+  .glass-btn:active:not(:disabled) {
+    transform: scale(1.018, 0.962);
+  }
+
+  .glass-btn {
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    transition:
+      transform var(--dur-spring-tactile) var(--ease-spring-tactile),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  /* Deep calm obsidian-slate frosted primary pill (zero gradients, matches reference) */
+  .glass-btn-primary {
+    background-color: var(--accent-glass);
+    border: 1px solid oklch(1 0 0 / 0.24);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.28),
+      0 6px 18px -6px oklch(0.14 0.025 232 / 0.28);
+  }
+
+  .glass-btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-glass-hover);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.36),
+      0 10px 24px -8px oklch(0.12 0.028 232 / 0.36);
+  }
+
+  .glass-btn-secondary {
+    background-color: var(--glass-fill-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-inset-glow), var(--shadow-glass-sm);
+  }
+
+  .glass-btn-secondary:hover:not(:disabled) {
+    background-color: var(--glass-fill-hover);
+    border-color: var(--glass-edge-bright);
+  }
+
+  /* Frosted translucent glass inputs */
+  .glass-input {
+    background-color: var(--glass-fill-input);
+    backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+    box-shadow:
+      inset 0 1px 2px oklch(0.20 0.02 232 / 0.06),
+      inset 0 -1px 0 oklch(1 0 0 / 0.56);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .glass-input:focus {
+    background-color: var(--glass-fill-active);
+    border-color: var(--accent-primary);
+  }
+
+  /* Smoked inverse floating crystal capsule (Softphone strip, Toast pills, Waking banner) */
+  .glass-inverse {
+    background-color: var(--surface-inverse);
+    backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-sat-lens));
+    -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(var(--glass-sat-lens));
+    border: 1px solid var(--border-inverse);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.24),
+      inset 0 -1px 0 oklch(0 0 0 / 0.24),
+      var(--shadow-floating);
+  }
+
+  /* Pure white achromatic pointer-tracked Fresnel specular sheen (NO color tint) */
+  .glass-specular {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .glass-specular::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: var(--specular-o, 0);
+    background: radial-gradient(
+      240px circle at var(--specular-x, 50%) var(--specular-y, 0%),
+      var(--glass-specular-color) 0%,
+      transparent 68%
+    );
+    transition: opacity 220ms var(--ease-standard);
+  }
+
+  .glass-specular > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Frosted neutral backdrop scrim */
+  .glass-scrim {
+    background-color: var(--surface-scrim);
+    backdrop-filter: blur(10px) saturate(110%);
+    -webkit-backdrop-filter: blur(10px) saturate(110%);
+    animation: liquid-fade-in 180ms var(--ease-standard) both;
+  }
+
+  /* Spring-driven spatial entrances */
+  .liquid-enter-modal {
+    animation: liquid-modal-in var(--dur-spring-sheet) var(--ease-spring-sheet) both;
+  }
+
+  .liquid-enter-drawer {
+    animation: liquid-drawer-in var(--dur-spring-sheet) var(--ease-spring-sheet) both;
+  }
+
+  .liquid-enter-popover {
+    transform-origin: top right;
+    animation: liquid-popover-in var(--dur-spring-tactile) var(--ease-spring-tactile) both;
+  }
+
+  .liquid-enter-toast {
+    animation: liquid-toast-in var(--dur-spring-liquid) var(--ease-spring-liquid) both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .glass-card-interactive:hover {
+      background-color: var(--glass-fill-hover);
+      border-color: var(--glass-edge-bright);
+      transform: translate3d(0, -1px, 0);
+      box-shadow: var(--glass-inset-lens), var(--shadow-glass-md);
+    }
+
+    .glass-pill:hover:not(:disabled) {
+      background-color: var(--glass-fill-hover);
+      border-color: var(--glass-edge-bright);
+    }
+  }
+
+  /* Subtle harmonic backdrop motion */
+  @keyframes liquid-orbit-a {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+      transform: translate3d(6vw, 5vh, 0) scale(1.06);
+    }
+  }
+
+  @keyframes liquid-orbit-b {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+      transform: translate3d(-5vw, -6vh, 0) scale(1.05);
+    }
+  }
+
+  @keyframes liquid-orbit-c {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+      transform: translate3d(-4vw, 6vh, 0) scale(0.95);
+    }
+  }
+
+  @keyframes liquid-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes liquid-modal-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes liquid-drawer-in {
+    from {
+      opacity: 0.4;
+      transform: translate3d(28px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes liquid-popover-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -6px, 0) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes liquid-toast-in {
+    from {
+      opacity: 0;
+      transform: translate3d(18px, -4px, 0) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-recessed,
+    .glass-pane,
+    .glass-card,
+    .glass-lens,
+    .glass-pill,
+    .glass-input {
+      background-color: var(--surface-solid-fallback);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-recessed,
+    .glass-pane,
+    .glass-card,
+    .glass-lens,
+    .glass-pill,
+    .glass-input {
+      background-color: var(--surface-solid-fallback);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    .liquid-disc,
+    .liquid-horizon {
+      opacity: 0.25;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .liquid-disc {
+      animation: none !important;
+    }
+
+    .liquid-enter-modal,
+    .liquid-enter-drawer,
+    .liquid-enter-popover,
+    .liquid-enter-toast {
+      animation-duration: 120ms !important;
+      animation-name: liquid-fade-in !important;
+    }
+
+    .glass-pill:active:not(:disabled),
+    .glass-btn:active:not(:disabled),
+    .glass-card-interactive:hover {
+      transform: none !important;
+    }
+  }
+}

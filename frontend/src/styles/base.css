@@ -1,0 +1,163 @@
+@layer base {
+  html,
+  body {
+    font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 16px;
+    color: var(--ink-primary);
+    background-color: var(--stage-base);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-size: var(--text-body);
+    line-height: 1.5;
+  }
+
+  .font-mono,
+  code,
+  kbd {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    line-height: 1.25;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Consistent native option contrast in Light/Dark optical dropdowns */
+  select option {
+    background-color: var(--surface-solid-fallback);
+    color: var(--ink-primary);
+  }
+
+  .skip-link {
+    position: fixed;
+    top: -100px;
+    left: 12px;
+    z-index: 100;
+    padding: 8px 14px;
+    background-color: var(--accent-glass);
+    color: var(--ink-on-accent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid oklch(1 0 0 / 0.3);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+
+  .skip-link:focus {
+    top: 12px;
+    outline: 2px solid var(--ink-primary);
+    outline-offset: 2px;
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--border-control);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--glass-edge-soft);
+  }
+
+  /* Optical glass scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-control);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  /* Subtle dynamic diagonal watermark overlay */
+  .watermark-surface {
+    position: relative;
+  }
+
+  .watermark-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 1;
+    opacity: var(--watermark-opacity);
+    user-select: none;
+  }
+
+  .watermark-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 48px 24px;
+    width: 140%;
+    height: 140%;
+    transform: translate(-15%, -10%) rotate(-18deg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  /* Quiet monochromatic breathing skeleton (no gradient sweep) */
+  @keyframes skeleton-breathe {
+    0%,
+    100% {
+      opacity: 0.42;
+    }
+    50% {
+      opacity: 0.78;
+    }
+  }
+
+  .skeleton-bar {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--glass-fill-pill);
+    border: 1px solid var(--border-subtle);
+    border-radius: 9999px;
+    animation: skeleton-breathe 1.5s ease-in-out infinite;
+  }
+
+  /* Prevent copy highlight on masked PII display tokens (soft UX deterrent) */
+  .pii-protected {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

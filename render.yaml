@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: educrm-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22.x
+      - key: NODE_ENV
+        value: production
+      - key: CHANNEL_MODE
+        value: mock
+      - key: DEMO_MODE
+        value: "true"
+      - key: ALLOW_DEMO_ROLE_SWITCH
+        value: "true"
+      - key: OFFICE_IP_ALLOWLIST
+        value: 0.0.0.0/0
+      - key: TRAI_CALL_WINDOW_START
+        value: "09:00"
+      - key: TRAI_CALL_WINDOW_END
+        value: "21:00"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: PII_ENCRYPTION_KEY
+        sync: false
+      - key: BLIND_INDEX_HMAC_KEY
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: WEBHOOK_SIGNING_SECRET
+        sync: false
+      - key: DEFAULT_TENANT_ID
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: WEBAUTHN_RP_ID
+        sync: false
+      - key: WEBAUTHN_ORIGIN
+        sync: false

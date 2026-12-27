@@ -1,0 +1,46 @@
+{
+  "$description": "EduCRM W3C DTCG 2025.10 semantic tokens (Light mode default — daylight admissions floor).",
+  "surface": {
+    "$type": "color",
+    "canvas": { "$value": "{color.neutral.50}", "$description": "Main workspace canvas." },
+    "rail": { "$value": "{color.neutral.100}", "$description": "Left navigation rail and recessed framing." },
+    "subtle": { "$value": "{color.neutral.150}", "$description": "Hover fills, muted pill backgrounds." },
+    "elevated": { "$value": "{color.neutral.0}", "$description": "Active cards, sheets, popovers, softphone." }
+  },
+  "border": {
+    "$type": "color",
+    "subtle": { "$value": "{color.neutral.200}", "$description": "1 px hairlines between panes and rows." },
+    "default": { "$value": "{color.neutral.300}", "$description": "Card outlines and secondary dividers." },
+    "control": { "$value": "{color.neutral.400}", "$description": "Interactive input and focus boundaries (>= 3:1)." }
+  },
+  "ink": {
+    "$type": "color",
+    "primary": { "$value": "{color.neutral.900}", "$description": "Headings, lead names, active body copy." },
+    "secondary": { "$value": "{color.neutral.600}", "$description": "Metadata, labels, timestamps." },
+    "muted": { "$value": "{color.neutral.500}", "$description": "Muted hints and placeholders (contrast-safe)." },
+    "onAccent": { "$value": "{color.neutral.0}", "$description": "Foreground on slate-indigo accent controls." }
+  },
+  "accent": {
+    "$type": "color",
+    "primary": { "$value": "{color.slateIndigo.600}", "$description": "Primary CTA, active nav indicator, focus ring." },
+    "hover": { "$value": "{color.slateIndigo.700}", "$description": "Primary CTA hover fill." },
+    "tint": { "$value": "{color.slateIndigo.50}", "$description": "Selected row/card subtle tint." },
+    "ring": { "$value": "{color.slateIndigo.100}", "$description": "Soft secondary badge wash." }
+  },
+  "note": {
+    "$type": "color",
+    "surface": { "$value": "{color.amber.50}", "$description": "Internal-only note archival parchment fill." },
+    "border": { "$value": "{color.amber.500}", "$description": "Internal-only note left rule." },
+    "ink": { "$value": "{color.amber.700}", "$description": "Internal note badge ink (high contrast on amber-50)." }
+  },
+  "status": {
+    "$type": "color",
+    "ok": { "$value": "{color.emerald.600}", "$description": "Verified posture, consented, SLA healthy." },
+    "okTint": { "$value": "{color.emerald.50}" },
+    "warn": { "$value": "{color.amber.700}", "$description": "WA <2h CSW, Emergency Failover Pass (dark amber ink for >= 4.5:1)." },
+    "warnTint": { "$value": "{color.amber.50}" },
+    "warnBorder": { "$value": "{color.amber.500}" },
+    "danger": { "$value": "{color.crimson.600}", "$description": "Denied access, expired SLA, opt-out." },
+    "dangerTint": { "$value": "{color.crimson.50}" }
+  }
+}

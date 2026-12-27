@@ -1,0 +1,52 @@
+{
+  "$description": "EduCRM W3C DTCG 2025.10 semantic tokens (Dark mode — calm obsidian-slate with WCAG 2.2 AA & APCA parity).",
+  "surface": {
+    "$type": "color",
+    "canvas": { "$value": { "colorSpace": "oklch", "components": [0.155, 0.008, 255] }, "$description": "Main dark workspace canvas (no pure #000)." },
+    "rail": { "$value": { "colorSpace": "oklch", "components": [0.135, 0.008, 255] }, "$description": "Recessed slim navigation rail." },
+    "subtle": { "$value": { "colorSpace": "oklch", "components": [0.245, 0.01, 255] }, "$description": "Hover fills, muted pill backgrounds." },
+    "elevated": { "$value": { "colorSpace": "oklch", "components": [0.195, 0.009, 255] }, "$description": "Active cards, headers, drawers, popovers." },
+    "inverse": { "$value": { "colorSpace": "oklch", "components": [0.26, 0.012, 255] }, "$description": "Softphone bar and toast pill surface." }
+  },
+  "border": {
+    "$type": "color",
+    "subtle": { "$value": { "colorSpace": "oklch", "components": [0.275, 0.01, 255] }, "$description": "1 px hairlines between panes and rows." },
+    "default": { "$value": { "colorSpace": "oklch", "components": [0.345, 0.012, 255] }, "$description": "Card outlines and secondary dividers." },
+    "control": { "$value": { "colorSpace": "oklch", "components": [0.49, 0.014, 255] }, "$description": "Interactive input and focus boundaries (>= 3:1)." }
+  },
+  "ink": {
+    "$type": "color",
+    "primary": { "$value": { "colorSpace": "oklch", "components": [0.945, 0.006, 250] }, "$description": "Headings, lead names, active body copy (Lc 90+)." },
+    "secondary": { "$value": { "colorSpace": "oklch", "components": [0.765, 0.01, 250] }, "$description": "Metadata, labels, timestamps." },
+    "muted": { "$value": { "colorSpace": "oklch", "components": [0.665, 0.01, 250] }, "$description": "Muted hints and placeholders (>= 4.5:1)." },
+    "onAccent": { "$value": { "colorSpace": "oklch", "components": [0.14, 0.015, 252] }, "$description": "Dark foreground on luminous slate-indigo CTA." },
+    "inverse": { "$value": { "colorSpace": "oklch", "components": [0.95, 0.006, 250] }, "$description": "Text on inverse toast/softphone surfaces." }
+  },
+  "accent": {
+    "$type": "color",
+    "primary": { "$value": { "colorSpace": "oklch", "components": [0.68, 0.125, 252] }, "$description": "Primary CTA, active nav indicator, focus ring." },
+    "hover": { "$value": { "colorSpace": "oklch", "components": [0.74, 0.12, 252] }, "$description": "Primary CTA hover fill." },
+    "tint": { "$value": { "colorSpace": "oklch", "components": [0.25, 0.032, 252] }, "$description": "Selected row/card subtle tint." },
+    "ring": { "$value": { "colorSpace": "oklch", "components": [0.38, 0.065, 252] }, "$description": "Soft secondary badge wash border." }
+  },
+  "note": {
+    "$type": "color",
+    "surface": { "$value": { "colorSpace": "oklch", "components": [0.22, 0.028, 76] }, "$description": "Internal-only warm espresso-amber memo fill." },
+    "border": { "$value": { "colorSpace": "oklch", "components": [0.72, 0.135, 76] }, "$description": "Internal-only left rule." },
+    "borderSubtle": { "$value": { "colorSpace": "oklch", "components": [0.38, 0.065, 76] } },
+    "ink": { "$value": { "colorSpace": "oklch", "components": [0.86, 0.1, 82] }, "$description": "High-contrast warm amber badge ink." },
+    "badgeBg": { "$value": { "colorSpace": "oklch", "components": [0.285, 0.048, 76] } }
+  },
+  "status": {
+    "$type": "color",
+    "ok": { "$value": { "colorSpace": "oklch", "components": [0.76, 0.12, 155] } },
+    "okTint": { "$value": { "colorSpace": "oklch", "components": [0.235, 0.038, 155] } },
+    "okBorder": { "$value": { "colorSpace": "oklch", "components": [0.38, 0.075, 155] } },
+    "warn": { "$value": { "colorSpace": "oklch", "components": [0.84, 0.115, 80] } },
+    "warnTint": { "$value": { "colorSpace": "oklch", "components": [0.24, 0.042, 78] } },
+    "warnBorder": { "$value": { "colorSpace": "oklch", "components": [0.40, 0.08, 78] } },
+    "danger": { "$value": { "colorSpace": "oklch", "components": [0.76, 0.135, 25] } },
+    "dangerTint": { "$value": { "colorSpace": "oklch", "components": [0.245, 0.045, 25] } },
+    "dangerBorder": { "$value": { "colorSpace": "oklch", "components": [0.41, 0.085, 25] } }
+  }
+}

@@ -1,0 +1,334 @@
+openapi: 3.1.0
+info:
+  title: EduCRM Zero-Exfiltration API
+  version: 0.1.0
+  description: >
+    Zero-exfiltration, DPDP-ready admissions CRM backend contract (Option 1 free-tier deployment).
+    Raw phone numbers, emails, and government IDs are stored exclusively in pii_vault and never emitted
+    in client DTOs. All errors follow RFC 9457 (application/problem+json).
+servers:
+  - url: /
+    description: Same-origin Cloudflare Pages proxy or local Vite dev proxy
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: educrm_session
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  schemas:
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+paths:
+  /health/live:
+    get:
+      summary: Liveness probe (does not wake PostgreSQL)
+      responses:
+        '200': { description: OK }
+  /health/ready:
+    get:
+      summary: Readiness probe (SELECT 1 with 2 s timeout)
+      responses:
+        '200': { description: Ready }
+        '503': { description: Database unreachable }
+  /api/v1/auth/webauthn/register/options:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Generate WebAuthn registration options for a non-synced hardware passkey
+      responses:
+        '200': { description: Challenge ID and PublicKeyCredentialCreationOptionsJSON }
+        '401': { description: Unauthorized }
+  /api/v1/auth/webauthn/register/verify:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Verify WebAuthn attestation, reject synced passkeys, enroll device, audit DEVICE_ENROLLED
+      responses:
+        '200': { description: Enrolled device summary }
+        '401': { description: Invalid challenge or attestation }
+        '403': { description: Synced/backed-up passkey rejected }
+  /api/v1/auth/webauthn/login/options:
+    post:
+      summary: Generate WebAuthn assertion options for an enrolled user code
+      responses:
+        '200': { description: Challenge ID and PublicKeyCredentialRequestOptionsJSON }
+        '401': { description: Invalid user code or no active passkey }
+  /api/v1/auth/webauthn/login/verify:
+    post:
+      summary: Verify WebAuthn assertion, enforce IP/failover gate, mint HttpOnly SameSite=Strict session cookie + csrfToken
+      responses:
+        '200': { description: Session posture and CSRF token }
+        '401': { description: Invalid challenge or assertion }
+        '403': { description: Egress IP not allowlisted (LOGIN_DENIED audited) }
+  /api/v1/auth/session:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Current authenticated session posture
+      responses:
+        '200': { description: Session posture }
+        '401': { description: Unauthorized }
+  /api/v1/auth/logout:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Revoke session and clear cookie
+      responses:
+        '200': { description: Logged out }
+  /api/v1/auth/demo-role:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Demo-only role switcher (disabled unless DEMO_MODE & ALLOW_DEMO_ROLE_SWITCH)
+      responses:
+        '200': { description: Role switched }
+        '403': { description: Disabled }
+  /api/v1/leads:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Cursor-paginated masked lead queue (limit <= 50, never joins pii_vault)
+      responses:
+        '200': { description: Lead page }
+  /api/v1/leads/export:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Hard-blocked bulk export (audits EXPORT_DENIED)
+      responses:
+        '403': { description: Forbidden }
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Hard-blocked bulk export (audits EXPORT_DENIED)
+      responses:
+        '403': { description: Forbidden }
+  /api/v1/leads/{token}:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Masked lead detail with household, docs, and latest consent
+      responses:
+        '200': { description: Lead detail }
+        '404': { description: Not found (BOLA-safe) }
+  /api/v1/leads/{token}/stage:
+    patch:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Optimistic-version stage update
+      responses:
+        '200': { description: Updated }
+        '409': { description: Stale version }
+  /api/v1/leads/{token}/alternate-contacts:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Blind Add Alternate Contact (never echoes raw phone)
+      responses:
+        '200': { description: Added }
+  /api/v1/leads/{token}/reassign:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Reassign lead (team_lead/manager)
+      responses:
+        '200': { description: Reassigned }
+  /api/v1/leads/{token}/events:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Unified 7-channel timeline
+      responses:
+        '200': { description: Timeline events }
+  /api/v1/leads/{token}/messages:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Send channel message or isolated internal_note
+      responses:
+        '201': { description: Sent }
+        '409': { description: Opted out }
+        '422': { description: WA CSW expired or DLT/calling-hour failure }
+  /api/v1/leads/{token}/calls/start:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Start masked WebRTC call
+      responses:
+        '200': { description: Ringing }
+  /api/v1/leads/{token}/calls/end:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: End masked WebRTC call
+      responses:
+        '200': { description: Ended }
+  /api/v1/leads/{token}/dispositions:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Save post-call disposition (15 s undo window)
+      responses:
+        '201': { description: Saved }
+    delete:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Undo disposition within 15 s
+      responses:
+        '200': { description: Undone }
+        '409': { description: Window expired }
+  /api/v1/leads/{token}/docs/{docId}/preview:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Inline no-store watermarked doc preview (fail-closed audit)
+      responses:
+        '200': { description: PDF stream }
+        '503': { description: Audit unavailable }
+  /api/v1/leads/{token}/events/{eventId}/audio:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Inline no-store call audio stream (fail-closed audit)
+      responses:
+        '200': { description: WAV stream }
+        '503': { description: Audit unavailable }
+  /api/v1/leads/{token}/consent/opt-out:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Cross-channel DPDP opt-out sync + suppression hash
+      responses:
+        '200': { description: Opted out }
+  /api/v1/walk-in:
+    post:
+      summary: Non-oracle Walk-In QR kiosk intake
+      responses:
+        '202': { description: Generic masked acknowledgement }
+  /api/v1/walk-in/batch:
+    post:
+      summary: Idempotent offline fair batch sync
+      responses:
+        '202': { description: Batch accepted }
+  /api/v1/webhooks/leads/{source}:
+    post:
+      summary: HMAC-verified inbound lead webhook
+      responses:
+        '202': { description: Accepted }
+        '401': { description: Invalid signature }
+  /api/v1/webhooks/channels/{provider}:
+    post:
+      summary: HMAC-verified inbound channel webhook
+      responses:
+        '202': { description: Accepted }
+        '401': { description: Invalid signature }
+  /api/v1/security/audit:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Hash-chained audit log explorer (manager/dpo)
+      responses:
+        '200': { description: Audit page }
+  /api/v1/security/audit/verify:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Verify SHA-256 hash chain integrity (manager/dpo)
+      responses:
+        '200': { description: Verification status }
+  /api/v1/security/devices:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Registered workstation devices (masked IPs)
+      responses:
+        '200': { description: Device list }
+  /api/v1/security/failover/request:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Request 4h Emergency Failover Pass
+      responses:
+        '200': { description: Requested }
+  /api/v1/security/failover/{id}/approve:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Dual-control approval for Emergency Failover Pass
+      responses:
+        '200': { description: Approved }
+        '403': { description: Self-approval blocked }
+  /api/v1/security/failover/{id}/end:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: End active Emergency Failover Pass
+      responses:
+        '200': { description: Ended }
+  /api/v1/security/ueba:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: View-velocity scraping alerts (manager/dpo)
+      responses:
+        '200': { description: Alert list }
+  /api/v1/security/ueba/{id}/freeze:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: One-click session freeze from UEBA alert
+      responses:
+        '200': { description: Frozen }
+  /api/v1/security/dpdp:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: DPDP Rule 8(3) ledger (manager/dpo)
+      responses:
+        '200': { description: Ledger rows }
+  /api/v1/security/dpdp/requests/{token}/erasure:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Initiate Rule 8(3) erasure quarantine (dpo)
+      responses:
+        '200': { description: Quarantined }
+  /api/v1/admin/users/{id}/offboard:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Atomic offboard kill-switch (manager)
+      responses:
+        '200': { description: Offboarded }
+  /api/v1/admin/jobs/run:
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Trigger idempotent catch-up sweeps (manager/dpo)
+      responses:
+        '200': { description: Sweeps complete }
+  /api/v1/calendar:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Scheduled callbacks, demos, and walk-in slots
+      responses:
+        '200': { description: Slots }
+    post:
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      summary: Create calendar slot
+      responses:
+        '201': { description: Created }
+  /api/v1/analytics/pulse:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Aggregate pod pulse (zero PII)
+      responses:
+        '200': { description: Pulse metrics }
+  /api/v1/analytics/cpa:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Aggregate source-to-enrolment CPA funnel (zero PII)
+      responses:
+        '200': { description: CPA rows }
+  /api/v1/analytics/stuck:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: 24h/48h stuck-lead radar (opaque tokens)
+      responses:
+        '200': { description: Stuck leads }
+  /api/v1/templates/whatsapp:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Approved WhatsApp templates with 75-day decay warning
+      responses:
+        '200': { description: WA templates }
+  /api/v1/templates/dlt:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Registered TRAI DLT SMS templates
+      responses:
+        '200': { description: DLT templates }
+  /api/v1/stream:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Tenant/role/user-scoped SSE live stream (25 s heartbeat)
+      responses:
+        '200': { description: text/event-stream }

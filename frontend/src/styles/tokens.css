@@ -1,0 +1,271 @@
+@layer tokens {
+  :root {
+    color-scheme: light;
+
+    /* Pure Monochromatic Architectural Slate-Mist Canvas (NO color gradients) */
+    --stage-base: oklch(0.81 0.020 228);
+    --stage-horizon-top: oklch(0.54 0.032 228 / 0.38);
+    --stage-disc-light: oklch(1 0 0 / 0.34);
+    --stage-disc-slate: oklch(0.36 0.030 228 / 0.20);
+
+    /* True Colorless Translucent Frosted Glass Surfaces */
+    --surface-canvas: transparent;
+    --surface-rail: oklch(1 0 0 / 0.48);
+    --surface-subtle: oklch(1 0 0 / 0.46);
+    --surface-elevated: oklch(1 0 0 / 0.62);
+    --surface-solid-fallback: oklch(0.955 0.008 228);
+    --surface-inverse: oklch(0.18 0.026 232 / 0.94);
+    --surface-scrim: oklch(0.18 0.024 230 / 0.28);
+
+    /* Pure Optical Glass Fills (flat alpha — ZERO gradients, tuned for high legibility) */
+    --glass-fill-recessed: oklch(1 0 0 / 0.38);
+    --glass-fill-pane: oklch(1 0 0 / 0.56);
+    --glass-fill-card: oklch(1 0 0 / 0.66);
+    --glass-fill-lens: oklch(1 0 0 / 0.80);
+    --glass-fill-pill: oklch(1 0 0 / 0.60);
+    --glass-fill-input: oklch(1 0 0 / 0.52);
+    --glass-fill-hover: oklch(1 0 0 / 0.78);
+    --glass-fill-active: oklch(1 0 0 / 0.88);
+
+    --glass-blur-sm: 18px;
+    --glass-blur-md: 26px;
+    --glass-blur-lg: 34px;
+    --glass-sat: 140%;
+    --glass-sat-lens: 150%;
+
+    /* Achromatic Fresnel Rim Highlights (pure white/slate edge physics) */
+    --glass-edge-outer: oklch(1 0 0 / 0.78);
+    --glass-edge-bright: oklch(1 0 0 / 0.96);
+    --glass-edge-soft: oklch(1 0 0 / 0.48);
+    --glass-edge-bottom: oklch(0.22 0.024 230 / 0.16);
+    --glass-specular-color: oklch(1 0 0 / 0.50);
+    --glass-inset-glow:
+      inset 0 1px 0 oklch(1 0 0 / 0.92),
+      inset 0 -1px 0 oklch(0.24 0.022 230 / 0.13),
+      inset 1px 0 0 oklch(1 0 0 / 0.56);
+    --glass-inset-lens:
+      inset 0 1.5px 0 oklch(1 0 0 / 0.98),
+      inset 0 -1px 0 oklch(0.22 0.024 230 / 0.16),
+      inset 1px 0 0 oklch(1 0 0 / 0.68),
+      inset -1px 0 0 oklch(1 0 0 / 0.46);
+
+    /* Borders (translucent glass hairlines >= 3:1 for active inputs) */
+    --border-subtle: oklch(1 0 0 / 0.72);
+    --border-default: oklch(0.24 0.022 230 / 0.28);
+    --border-control: oklch(0.24 0.022 230 / 0.44);
+    --border-inverse: oklch(1 0 0 / 0.28);
+
+    /* Ink (crisp deep slate — APCA Lc 71-97, WCAG >= 8.5:1 on frosted glass) */
+    --ink-primary: oklch(0.13 0.020 232);
+    --ink-secondary: oklch(0.25 0.020 232);
+    --ink-muted: oklch(0.32 0.018 232);
+    --ink-on-accent: oklch(0.99 0.003 228);
+    --ink-inverse: oklch(0.99 0.003 228);
+    --ink-inverse-muted: oklch(0.90 0.008 228);
+
+    /* Monochromatic Slate Obsidian Primary Pill (matches reference image) */
+    --accent-primary: oklch(0.20 0.032 232);
+    --accent-hover: oklch(0.14 0.030 232);
+    --accent-glass: oklch(0.20 0.032 232 / 0.94);
+    --accent-glass-hover: oklch(0.14 0.030 232 / 0.96);
+    --accent-tint: oklch(1 0 0 / 0.80);
+    --accent-ring: oklch(0.24 0.028 232 / 0.30);
+
+    /* Internal Note Isolation (Frosted Warm Sand Glass — no gradient) */
+    --note-surface: oklch(0.96 0.028 84 / 0.74);
+    --note-border: oklch(0.50 0.115 72);
+    --note-border-subtle: oklch(0.60 0.085 78 / 0.50);
+    --note-ink: oklch(0.29 0.105 64);
+    --note-badge-bg: oklch(0.94 0.048 84 / 0.84);
+    --note-hover-bg: oklch(0.92 0.058 82 / 0.90);
+
+    /* Quiet Frosted Semantic Status Pills (APCA Lc >= 79, WCAG >= 9.8:1) */
+    --status-ok: oklch(0.28 0.105 162);
+    --status-ok-tint: oklch(0.96 0.025 162 / 0.74);
+    --status-ok-border: oklch(0.42 0.085 162 / 0.36);
+    --status-warn: oklch(0.30 0.105 68);
+    --status-warn-border: oklch(0.52 0.095 76 / 0.42);
+    --status-warn-tint: oklch(0.96 0.032 84 / 0.76);
+    --status-danger: oklch(0.33 0.145 24);
+    --status-danger-tint: oklch(0.96 0.026 24 / 0.76);
+    --status-danger-border: oklch(0.48 0.115 24 / 0.40);
+    --status-danger-hover: oklch(0.92 0.042 24 / 0.84);
+
+    /* Monogram Glass Tints (neutral monochrome frosted chips) */
+    --mono-bg-0: oklch(1 0 0 / 0.60);
+    --mono-fg-0: oklch(0.24 0.025 232);
+    --mono-bg-1: oklch(0.24 0.025 232 / 0.12);
+    --mono-fg-1: oklch(0.22 0.025 232);
+    --mono-bg-2: oklch(0.92 0.014 228 / 0.70);
+    --mono-fg-2: oklch(0.24 0.025 232);
+    --mono-bg-3: oklch(0.26 0.024 232 / 0.10);
+    --mono-fg-3: oklch(0.22 0.025 232);
+    --mono-bg-4: oklch(1 0 0 / 0.66);
+    --mono-fg-4: oklch(0.22 0.025 232);
+
+    /* Watermark */
+    --watermark-opacity: 0.038;
+
+    /* Soft Floating Glass Shadows (neutral slate-tinted, crisper light separation) */
+    --shadow-glass-sm:
+      0 3px 12px -2px oklch(0.18 0.026 232 / 0.12),
+      0 1px 3px oklch(0.18 0.024 232 / 0.07);
+    --shadow-glass-md:
+      0 12px 30px -10px oklch(0.18 0.028 232 / 0.18),
+      0 3px 10px -2px oklch(0.18 0.024 232 / 0.09);
+    --shadow-popover:
+      0 20px 46px -12px oklch(0.16 0.028 232 / 0.24),
+      0 5px 14px -4px oklch(0.18 0.024 232 / 0.12);
+    --shadow-floating:
+      0 28px 68px -16px oklch(0.14 0.028 232 / 0.30),
+      0 10px 24px -6px oklch(0.16 0.024 232 / 0.14);
+
+    /* Typography */
+    --font-sans: 'Inter', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Fluid Scale (rem, max <= 2.5 * min) */
+    --text-display: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+    --text-title: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+    --text-body: 0.875rem;
+    --text-sm: 0.8125rem;
+    --text-xs: 0.75rem;
+
+    /* Generous Continuous Glass Radii (NO sharp boxy rectangles) */
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --radius-xl: 26px;
+    --radius-pill: 9999px;
+
+    /* Damped Harmonic Spring Curves (upgraded dynamically at mount with linear()) */
+    --duration-fast: 140ms;
+    --duration-base: 240ms;
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring-tactile: cubic-bezier(0.22, 1.24, 0.36, 1);
+    --dur-spring-tactile: 280ms;
+    --ease-spring-liquid: cubic-bezier(0.20, 1.14, 0.32, 1);
+    --dur-spring-liquid: 320ms;
+    --ease-spring-sheet: cubic-bezier(0.22, 1.02, 0.32, 1);
+    --dur-spring-sheet: 290ms;
+
+    /* Layout Constants */
+    --global-bar-h: 54px;
+    --rail-w-expanded: 228px;
+    --rail-w-collapsed: 64px;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
+    /* Monochromatic Deep Slate Architectural Glass Canvas (NO neon gradients) */
+    --stage-base: oklch(0.14 0.012 232);
+    --stage-horizon-top: oklch(0.24 0.016 232 / 0.34);
+    --stage-disc-light: oklch(1 0 0 / 0.06);
+    --stage-disc-slate: oklch(0.08 0.010 232 / 0.36);
+
+    /* True Smoked Obsidian Translucent Glass Surfaces */
+    --surface-canvas: transparent;
+    --surface-rail: oklch(0.20 0.012 232 / 0.56);
+    --surface-subtle: oklch(1 0 0 / 0.11);
+    --surface-elevated: oklch(0.23 0.012 232 / 0.64);
+    --surface-solid-fallback: oklch(0.19 0.012 232);
+    --surface-inverse: oklch(0.96 0.006 228 / 0.94);
+    --surface-scrim: oklch(0.05 0.010 232 / 0.60);
+
+    /* Pure Optical Glass Fills (flat alpha — ZERO gradients, tuned for high legibility) */
+    --glass-fill-recessed: oklch(0.19 0.012 232 / 0.52);
+    --glass-fill-pane: oklch(0.21 0.012 232 / 0.62);
+    --glass-fill-card: oklch(0.24 0.013 232 / 0.58);
+    --glass-fill-lens: oklch(0.22 0.013 232 / 0.82);
+    --glass-fill-pill: oklch(1 0 0 / 0.10);
+    --glass-fill-input: oklch(0.13 0.012 232 / 0.64);
+    --glass-fill-hover: oklch(1 0 0 / 0.16);
+    --glass-fill-active: oklch(1 0 0 / 0.22);
+
+    --glass-blur-sm: 18px;
+    --glass-blur-md: 26px;
+    --glass-blur-lg: 34px;
+    --glass-sat: 120%;
+    --glass-sat-lens: 132%;
+
+    /* Achromatic Fresnel Rim Highlights (Dark) */
+    --glass-edge-outer: oklch(1 0 0 / 0.16);
+    --glass-edge-bright: oklch(1 0 0 / 0.26);
+    --glass-edge-soft: oklch(1 0 0 / 0.12);
+    --glass-edge-bottom: oklch(0 0 0 / 0.40);
+    --glass-specular-color: oklch(1 0 0 / 0.16);
+    --glass-inset-glow:
+      inset 0 1px 0 oklch(1 0 0 / 0.20),
+      inset 0 -1px 0 oklch(0 0 0 / 0.28),
+      inset 1px 0 0 oklch(1 0 0 / 0.10);
+    --glass-inset-lens:
+      inset 0 1.5px 0 oklch(1 0 0 / 0.28),
+      inset 0 -1px 0 oklch(0 0 0 / 0.34),
+      inset 1px 0 0 oklch(1 0 0 / 0.16),
+      inset -1px 0 0 oklch(1 0 0 / 0.10);
+
+    /* Borders */
+    --border-subtle: oklch(1 0 0 / 0.16);
+    --border-default: oklch(1 0 0 / 0.24);
+    --border-control: oklch(1 0 0 / 0.38);
+    --border-inverse: oklch(0.20 0.015 232 / 0.22);
+
+    /* Ink (crisp high-legibility alabaster — APCA Lc 63-103, WCAG >= 7.4:1) */
+    --ink-primary: oklch(0.985 0.003 228);
+    --ink-secondary: oklch(0.90 0.005 228);
+    --ink-muted: oklch(0.81 0.006 228);
+    --ink-on-accent: oklch(0.12 0.015 232);
+    --ink-inverse: oklch(0.13 0.015 232);
+    --ink-inverse-muted: oklch(0.28 0.014 232);
+
+    /* Inverted Crisp Frosted White Primary Pill in Dark Mode */
+    --accent-primary: oklch(0.96 0.005 228);
+    --accent-hover: oklch(0.99 0.003 228);
+    --accent-glass: oklch(0.96 0.005 228 / 0.94);
+    --accent-glass-hover: oklch(0.99 0.003 228 / 0.98);
+    --accent-tint: oklch(1 0 0 / 0.18);
+    --accent-ring: oklch(1 0 0 / 0.38);
+
+    /* Internal Note Isolation (Dark Smoked Sand Glass) */
+    --note-surface: oklch(0.24 0.032 80 / 0.72);
+    --note-border: oklch(0.80 0.115 80);
+    --note-border-subtle: oklch(0.76 0.085 80 / 0.42);
+    --note-ink: oklch(0.94 0.080 84);
+    --note-badge-bg: oklch(0.32 0.048 80 / 0.74);
+    --note-hover-bg: oklch(0.38 0.056 80 / 0.84);
+
+    /* Quiet Dark Frosted Semantic Status Pills (APCA Lc >= 72, WCAG >= 9.4:1) */
+    --status-ok: oklch(0.87 0.105 162);
+    --status-ok-tint: oklch(0.36 0.075 162 / 0.36);
+    --status-ok-border: oklch(0.76 0.09 162 / 0.42);
+    --status-warn: oklch(0.90 0.10 82);
+    --status-warn-border: oklch(0.78 0.095 82 / 0.44);
+    --status-warn-tint: oklch(0.38 0.08 82 / 0.36);
+    --status-danger: oklch(0.88 0.11 24);
+    --status-danger-tint: oklch(0.38 0.095 24 / 0.38);
+    --status-danger-border: oklch(0.78 0.105 24 / 0.44);
+    --status-danger-hover: oklch(0.46 0.11 24 / 0.48);
+
+    /* Monogram Glass Tints */
+    --mono-bg-0: oklch(1 0 0 / 0.12);
+    --mono-fg-0: oklch(0.94 0.006 228);
+    --mono-bg-1: oklch(1 0 0 / 0.18);
+    --mono-fg-1: oklch(0.96 0.004 228);
+    --mono-bg-2: oklch(0.16 0.012 232 / 0.48);
+    --mono-fg-2: oklch(0.94 0.006 228);
+    --mono-bg-3: oklch(1 0 0 / 0.10);
+    --mono-fg-3: oklch(0.92 0.006 228);
+    --mono-bg-4: oklch(1 0 0 / 0.15);
+    --mono-fg-4: oklch(0.95 0.004 228);
+
+    /* Watermark */
+    --watermark-opacity: 0.052;
+
+    /* Elevation */
+    --shadow-glass-sm: 0 2px 10px -2px oklch(0.04 0.01 232 / 0.34);
+    --shadow-glass-md: 0 12px 30px -10px oklch(0.04 0.012 232 / 0.48);
+    --shadow-popover: 0 20px 46px -12px oklch(0.03 0.012 232 / 0.62);
+    --shadow-floating: 0 28px 72px -16px oklch(0.02 0.014 232 / 0.72);
+  }
+}
