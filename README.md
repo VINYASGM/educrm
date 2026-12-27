@@ -67,4 +67,4 @@ Open `http://localhost:5173`, pick any role on `/login`, and click **Sign in wit
 
 ## Docs
 
-[Tech Stack](tech-stack/README.md) · [PRD.md](PRD.md) · [TRD.md](TRD.md) · [Architecture.md](Architecture.md) · [DESIGN.md](DESIGN.md) · [ToDo.md](ToDo.md) · [State.md](State.md) · [context.md](context.md) · [ADRs](docs/adr/) · [Backend](backend/README.md) · [Frontend](frontend/README.md)
+[Tech Stack](tech-stack/README.md) · [Backend](backend/README.md) · [Frontend](frontend/README.md) · [Project Docs](docs/project/) · [ADRs](docs/adr/)

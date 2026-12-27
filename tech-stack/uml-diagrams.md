@@ -31,7 +31,7 @@ sequenceDiagram
     participant CH as Channel Adapter (Mock)
 
     U->>API: GET /api/v1/leads/tok_8f2a9c
-    API->>DB: SET LOCAL app.tenant_id; SELECT lead
+    API->>DB: SET LOCAL app.tenant_id and SELECT lead
     DB-->>API: Masked phone/email + consent state
     API->>DB: INSERT LEAD_VIEWED audit_log
     API-->>U: Masked lead JSON (zero raw PII)
