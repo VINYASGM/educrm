@@ -20,11 +20,13 @@ import {
 } from './failoverService.js';
 import { evaluateIpGate } from './ipGate.js';
 import { offboardUser } from './offboardService.js';
+import { resolveUserCode, verifyPassword } from './passwordAuth.js';
 import { assertRoleAllowed } from './rbac.js';
 import {
   demoRoleSchema,
   failoverRequestSchema,
   offboardBodySchema,
+  passwordLoginSchema,
   uuidIdParamsSchema,
   webauthnBootstrapOptionsSchema,
   webauthnBootstrapVerifySchema,
@@ -51,6 +53,7 @@ export interface AuthRoutesOptions {
   isProduction?: boolean;
   sessionSecret?: string;
   passkeyBootstrapToken?: string;
+  loginPasswordHash?: string;
   secureCookies: boolean;
   defaultTenantId?: string;
   webauthnRpId?: string;
@@ -101,6 +104,168 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
   const rpId = options.webauthnRpId ?? 'localhost';
   const expectedOrigin = options.webauthnOrigin ?? 'http://localhost:5173';
   const officeIpAllowlist = options.officeIpAllowlist ?? ['0.0.0.0/0'];
+
+  fastify.post(
+    '/api/v1/auth/login',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const tenantId = options.defaultTenantId;
+      if (tenantId === undefined) {
+        throw new ProblemError(500, 'missing-tenant-context', 'Default tenant is not configured.');
+      }
+      if (!options.loginPasswordHash) {
+        throw new ProblemError(
+          403,
+          'password-login-disabled',
+          'Password login is disabled in this environment.',
+        );
+      }
+
+      const body = passwordLoginSchema.parse(request.body);
+      const userCode = resolveUserCode(body.email);
+      const passwordOk = verifyPassword(body.password, options.loginPasswordHash);
+      if (!passwordOk) {
+        throw new ProblemError(401, 'invalid-credentials', 'Invalid email or password.');
+      }
+
+      const ipMasked = maskClientIp(request.ip);
+
+      const outcome = await fastify.withTenantTx({ tenantId }, async (client) => {
+        const userRes = await client.query<LoginUserRow>(
+          `SELECT id, tenant_id, code, name, role, workstation_label, is_active
+             FROM users
+            WHERE tenant_id = $1 AND code = $2 AND is_active = true
+            LIMIT 1`,
+          [tenantId, userCode],
+        );
+        const user = userRes.rows[0];
+        if (user === undefined) {
+          throw new ProblemError(401, 'invalid-credentials', 'Invalid email or password.');
+        }
+
+        const hasFailover = await hasActiveFailoverPass(client, tenantId, user.id);
+        const gate = evaluateIpGate({
+          ip: request.ip,
+          allowlist: officeIpAllowlist,
+          hasActiveFailover: hasFailover,
+        });
+        const workstationId = user.workstation_label ?? 'WEB-PASSWORD';
+        if (!gate.allowed) {
+          await appendAuditEntry(client, {
+            tenantId,
+            actorUserId: user.id,
+            actorName: user.name,
+            actorRole: user.role,
+            workstationId,
+            action: 'LOGIN_DENIED',
+            leadToken: null,
+            summary: `Blocked password login from unapproved egress IP (${ipMasked}).`,
+            severity: 'critical',
+          });
+          return { allowed: false as const };
+        }
+
+        const existingDevice = await client.query<{ id: string }>(
+          `SELECT id FROM devices
+            WHERE tenant_id = $1 AND user_id = $2 AND status = 'active'
+            ORDER BY last_seen_at DESC
+            LIMIT 1`,
+          [tenantId, user.id],
+        );
+        let deviceId = existingDevice.rows[0]?.id;
+        if (deviceId === undefined) {
+          const createdDevice = await client.query<{ id: string }>(
+            `INSERT INTO devices
+               (tenant_id, user_id, label, passkey_type, ip_masked, status)
+             VALUES ($1, $2, $3, 'Platform TPM', $4, 'active')
+             RETURNING id`,
+            [tenantId, user.id, `${workstationId} (Password)`, ipMasked],
+          );
+          deviceId = createdDevice.rows[0]?.id;
+          if (deviceId === undefined) {
+            throw new Error('Failed to create session device record');
+          }
+        } else {
+          await client.query(
+            `UPDATE devices SET ip_masked = $3, last_seen_at = now(), updated_at = now()
+              WHERE tenant_id = $1 AND id = $2`,
+            [tenantId, deviceId, ipMasked],
+          );
+        }
+
+        const sessionToken = generateSessionToken();
+        const pendingSessionId = randomUUID();
+        const csrfToken = options.sessionSecret
+          ? deriveCsrfToken(options.sessionSecret, pendingSessionId)
+          : generateCsrfToken();
+        const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
+        const insertedSession = await client.query<{ id: string }>(
+          `INSERT INTO sessions
+             (id, tenant_id, user_id, device_id, token_hash, csrf_hash, posture_state, ip_masked, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           RETURNING id`,
+          [
+            pendingSessionId,
+            tenantId,
+            user.id,
+            deviceId,
+            hashSecretToken(sessionToken),
+            hashSecretToken(csrfToken),
+            gate.postureState,
+            ipMasked,
+            expiresAt,
+          ],
+        );
+        const sessionId = insertedSession.rows[0]?.id;
+        if (sessionId === undefined) {
+          throw new Error('Failed to create session');
+        }
+
+        await appendAuditEntry(client, {
+          tenantId,
+          actorUserId: user.id,
+          actorName: user.name,
+          actorRole: user.role,
+          workstationId,
+          action: 'LOGIN_SUCCEEDED',
+          leadToken: null,
+          summary: `Password login verified (${gate.postureState}) from ${ipMasked}.`,
+          severity: gate.postureState === 'failover' ? 'warn' : 'info',
+        });
+
+        return {
+          allowed: true as const,
+          sessionToken,
+          payload: {
+            sessionId,
+            actorId: user.id,
+            actorName: user.name,
+            role: user.role,
+            workstationId,
+            egressIpMasked: ipMasked,
+            postureState: gate.postureState,
+            csrfToken,
+            auditActive: true,
+            authMethod: 'password' as const,
+          },
+        };
+      });
+
+      if (!outcome.allowed) {
+        throw new ProblemError(
+          403,
+          'ip-not-allowlisted',
+          'Access denied: egress IP is outside the approved office allowlist and no Emergency Failover Pass is active.',
+        );
+      }
+
+      reply.header(
+        'set-cookie',
+        buildSessionCookie(outcome.sessionToken, SESSION_TTL_SECONDS, options.secureCookies),
+      );
+      return outcome.payload;
+    },
+  );
 
   fastify.post('/api/v1/auth/webauthn/register/options', async (request) => {
     const auth = requireAuth(request);

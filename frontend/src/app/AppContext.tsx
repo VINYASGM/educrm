@@ -152,6 +152,7 @@ interface AppContextValue {
   authBooting: boolean;
   isAuthenticated: boolean;
   signIn: (role: UserRole) => void;
+  signInWithPassword: (email: string, password: string) => Promise<UserRole>;
   signInWithPasskey: (role: UserRole) => Promise<UserRole>;
   bootstrapWorkstationPasskey: (input: {
     role: UserRole;
@@ -553,6 +554,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       workstationId: string;
       egressIpMasked: string;
       auditActive: boolean;
+      authMethod?: 'password' | 'passkey';
     }) => {
       csrfTokenRef.current = session.csrfToken;
       loadedDetailTokensRef.current.clear();
@@ -563,7 +565,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         role: session.role,
         workstationId: session.workstationId,
         egressIpMasked: session.egressIpMasked,
-        passkeyVerified: true,
+        passkeyVerified: session.authMethod !== 'password',
         auditActive: session.auditActive,
       });
       setCommandOpen(false);
@@ -576,6 +578,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return session.role;
     },
     [addToast]
+  );
+
+  const signInWithPassword = useCallback(
+    async (email: string, password: string): Promise<UserRole> => {
+      if (!isLive || !apiClientRef.current) {
+        const matched = (Object.entries(ROLE_ACTORS).find(
+          ([, actor]) => actor.email.toLowerCase() === email.trim().toLowerCase()
+        )?.[0] ?? 'counsellor') as UserRole;
+        signIn(matched);
+        return matched;
+      }
+      const session = await apiClientRef.current.loginWithPassword(email.trim(), password);
+      return applyAuthenticatedSession(session);
+    },
+    [applyAuthenticatedSession, isLive, signIn]
   );
 
   const signInWithPasskey = useCallback(
@@ -1329,6 +1346,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authBooting,
       isAuthenticated,
       signIn,
+      signInWithPassword,
       signInWithPasskey,
       bootstrapWorkstationPasskey,
       enrolCurrentWorkstationPasskey,
@@ -1381,6 +1399,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authBooting,
       isAuthenticated,
       signIn,
+      signInWithPassword,
       signInWithPasskey,
       bootstrapWorkstationPasskey,
       enrolCurrentWorkstationPasskey,

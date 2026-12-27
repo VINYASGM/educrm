@@ -13,6 +13,7 @@ import { buildLoggerOptions } from './lib/logger.js';
 import { analyticsRoutes } from './modules/analytics/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { hashPassword } from './modules/auth/passwordAuth.js';
 import { calendarRoutes } from './modules/calendar/routes.js';
 import { dpdpRoutes } from './modules/dpdp/routes.js';
 import { healthRoutes } from './modules/health/routes.js';
@@ -100,12 +101,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(healthRoutes, { checkDatabase });
   await app.register(auditRoutes);
+  const loginPasswordHash =
+    env.loginPasswordHash ?? (env.loginPassword ? hashPassword(env.loginPassword) : undefined);
+
   await app.register(authRoutes, {
     demoMode: env.demoMode,
     allowDemoRoleSwitch: env.allowDemoRoleSwitch,
     isProduction: env.nodeEnv === 'production',
     sessionSecret: env.sessionSecret,
     passkeyBootstrapToken: env.passkeyBootstrapToken,
+    loginPasswordHash,
     secureCookies: env.nodeEnv === 'production',
     defaultTenantId: env.defaultTenantId,
     webauthnRpId: env.webauthnRpId,

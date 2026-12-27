@@ -109,6 +109,22 @@ const envSchema = z
         (value) => value === undefined || value.length >= 24,
         'Must be at least 24 characters when set',
       ),
+    LOGIN_PASSWORD: z
+      .string()
+      .optional()
+      .transform((value) => (value !== undefined && value.trim().length > 0 ? value : undefined))
+      .refine(
+        (value) => value === undefined || value.length >= 8,
+        'Must be at least 8 characters when set',
+      ),
+    LOGIN_PASSWORD_HASH: z
+      .string()
+      .optional()
+      .transform((value) => (value !== undefined && value.trim().length > 0 ? value.trim() : undefined))
+      .refine(
+        (value) => value === undefined || value.startsWith('scrypt:'),
+        'Must be a scrypt:<salt>:<hash> digest when set',
+      ),
 
     OFFICE_IP_ALLOWLIST: z
       .string()
@@ -144,6 +160,8 @@ export interface Env {
   demoMode: boolean;
   allowDemoRoleSwitch: boolean;
   passkeyBootstrapToken?: string;
+  loginPassword?: string;
+  loginPasswordHash?: string;
   officeIpAllowlist: string;
   corsOrigin: string;
   webauthnRpId: string;
@@ -197,6 +215,8 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
     demoMode: data.DEMO_MODE,
     allowDemoRoleSwitch: data.ALLOW_DEMO_ROLE_SWITCH,
     passkeyBootstrapToken: data.PASSKEY_BOOTSTRAP_TOKEN,
+    loginPassword: data.LOGIN_PASSWORD,
+    loginPasswordHash: data.LOGIN_PASSWORD_HASH,
     officeIpAllowlist: data.OFFICE_IP_ALLOWLIST,
     corsOrigin: data.CORS_ORIGIN,
     webauthnRpId: data.WEBAUTHN_RP_ID,

@@ -130,7 +130,7 @@ export function UserMenu() {
                 <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Passkey
               </dt>
               <dd className="font-medium text-[var(--status-ok)]">
-                {posture.passkeyVerified ? 'WebAuthn Bound' : 'Unverified'}
+                {posture.passkeyVerified ? 'WebAuthn Bound' : 'Password Session'}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">

@@ -43,6 +43,7 @@ export interface SessionInfoResponse {
 
 export interface AuthSessionResponse extends SessionInfoResponse {
   csrfToken: string;
+  authMethod?: 'password' | 'passkey';
 }
 
 export interface EnrolledDeviceResponse {
@@ -134,6 +135,7 @@ export interface EduCrmApiClient extends EduCrmAdapters {
     init?: RequestInit & { idempotencyKey?: string },
   ) => Promise<T>;
   getAuthSession: () => Promise<SessionInfoResponse>;
+  loginWithPassword: (email: string, password: string) => Promise<AuthSessionResponse>;
   logout: () => Promise<{ loggedOut: boolean }>;
   getWebAuthnLoginOptions: (
     userCode: string,
@@ -331,6 +333,12 @@ export function createApiClient(options: ApiClientOptions = {}): EduCrmApiClient
     requestJson,
     getAuthSession(): Promise<SessionInfoResponse> {
       return requestJson<SessionInfoResponse>('/api/v1/auth/session');
+    },
+    loginWithPassword(email: string, password: string): Promise<AuthSessionResponse> {
+      return requestJson<AuthSessionResponse>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
     },
     logout(): Promise<{ loggedOut: boolean }> {
       return requestJson<{ loggedOut: boolean }>('/api/v1/auth/logout', { method: 'POST' });

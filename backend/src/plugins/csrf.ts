@@ -5,6 +5,7 @@ import { ProblemError } from '../lib/errors.js';
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const HEX_64_PATTERN = /^[0-9a-f]{64}$/;
 const CSRF_EXEMPT_POST_PATHS = new Set([
+  '/api/v1/auth/login',
   '/api/v1/auth/webauthn/login/options',
   '/api/v1/auth/webauthn/login/verify',
   '/api/v1/auth/webauthn/bootstrap/options',

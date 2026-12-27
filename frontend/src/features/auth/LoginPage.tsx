@@ -17,6 +17,7 @@ import { GlassSelect } from '@/components/ui/GlassSelect';
 import { useLiquidSurface } from '@/hooks/useLiquidSurface';
 import { resolvePostLoginPath } from '@/lib/authNavigation';
 import { formatPasskeyError, isWebAuthnSupported } from '@/lib/webauthn';
+import { cn } from '@/lib/cn';
 import type { UserRole } from '@/types/identity';
 
 const ROLE_OPTIONS: { value: UserRole; label: string; description: string }[] = (
@@ -55,6 +56,7 @@ export function LoginPage() {
     posture,
     apiMode,
     signIn,
+    signInWithPassword,
     signInWithPasskey,
     bootstrapWorkstationPasskey,
     theme,
@@ -62,14 +64,18 @@ export function LoginPage() {
   } = useApp();
   const [selectedRole, setSelectedRole] = useState<UserRole>(posture.role);
   const [email, setEmail] = useState(ROLE_ACTORS[posture.role].email);
+  const [password, setPassword] = useState('');
+  const [authMethod, setAuthMethod] = useState<'password' | 'passkey'>('password');
   const [error, setError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
   const [bootstrapOpen, setBootstrapOpen] = useState(false);
   const [bootstrapToken, setBootstrapToken] = useState('');
   const [workstationLabel, setWorkstationLabel] = useState(ROLE_ACTORS[posture.role].desk);
   const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const lensRef = useLiquidSurface<HTMLDivElement>({ maxTiltDeg: 1.2 });
   const webauthnSupported = apiMode !== 'live' || isWebAuthnSupported();
+  const isPasswordMode = apiMode === 'live' && authMethod === 'password';
 
   const requestedPath = (location.state as { from?: unknown } | null)?.from;
 
@@ -126,14 +132,31 @@ export function LoginPage() {
       emailRef.current?.focus();
       return;
     }
-    if (apiMode === 'live' && !webauthnSupported) {
-      setError('This browser does not support WebAuthn passkeys.');
-      return;
-    }
-    setError(undefined);
     if (apiMode !== 'live') {
       signIn(selectedRole);
       navigate(resolvePostLoginPath(selectedRole, requestedPath), { replace: true });
+      return;
+    }
+    if (isPasswordMode) {
+      if (!password) {
+        setError('Enter your password.');
+        passwordRef.current?.focus();
+        return;
+      }
+      setPending(true);
+      try {
+        const verifiedRole = await signInWithPassword(trimmed, password);
+        setPassword('');
+        navigate(resolvePostLoginPath(verifiedRole, requestedPath), { replace: true });
+      } catch (err) {
+        setError(formatPasskeyError(err));
+      } finally {
+        setPending(false);
+      }
+      return;
+    }
+    if (!webauthnSupported) {
+      setError('This browser does not support WebAuthn passkeys.');
       return;
     }
     setPending(true);
@@ -273,6 +296,49 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4 sm:mt-7">
+              {apiMode === 'live' && (
+                <div
+                  role="tablist"
+                  aria-label="Sign-in method"
+                  className="glass-recessed grid grid-cols-2 rounded-full border border-[var(--border-default)] p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMethod === 'password'}
+                    onClick={() => {
+                      setAuthMethod('password');
+                      setError(undefined);
+                    }}
+                    className={cn(
+                      'glass-btn h-8 rounded-full text-xs font-medium cursor-pointer',
+                      authMethod === 'password'
+                        ? 'glass-card glass-card-selected text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    )}
+                  >
+                    Email & Password
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMethod === 'passkey'}
+                    onClick={() => {
+                      setAuthMethod('passkey');
+                      setError(undefined);
+                    }}
+                    className={cn(
+                      'glass-btn h-8 rounded-full text-xs font-medium cursor-pointer',
+                      authMethod === 'passkey'
+                        ? 'glass-card glass-card-selected text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    )}
+                  >
+                    Passkey (Optional)
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="signin-account"
@@ -312,7 +378,7 @@ export function LoginPage() {
                   aria-describedby={error ? 'signin-email-err' : undefined}
                   className="glass-input h-11 w-full rounded-full border border-[var(--border-control)] px-4 text-sm text-[var(--ink-primary)]"
                 />
-                {error && (
+                {!isPasswordMode && error && (
                   <p
                     id="signin-email-err"
                     role="alert"
@@ -323,17 +389,53 @@ export function LoginPage() {
                 )}
               </div>
 
+              {isPasswordMode && (
+                <div>
+                  <label
+                    htmlFor="signin-password"
+                    className="mb-1.5 block text-xs font-medium text-[var(--ink-primary)]"
+                  >
+                    Password
+                  </label>
+                  <input
+                    ref={passwordRef}
+                    id="signin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      if (error) setError(undefined);
+                    }}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? 'signin-email-err' : undefined}
+                    className="glass-input h-11 w-full rounded-full border border-[var(--border-control)] px-4 text-sm text-[var(--ink-primary)]"
+                  />
+                  {error && (
+                    <p
+                      id="signin-email-err"
+                      role="alert"
+                      className="mt-1.5 text-xs text-[var(--status-danger)]"
+                    >
+                      {error}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="glass-recessed flex items-start gap-2.5 rounded-[var(--radius-lg)] px-3.5 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
                 <ShieldCheck
                   className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-ok)]"
                   aria-hidden="true"
                 />
                 <span>
-                  {apiMode === 'live'
-                    ? webauthnSupported
-                      ? 'Hardware/platform WebAuthn passkey bound to this workstation.'
-                      : 'WebAuthn is unavailable in this browser. Switch to a supported browser to sign in.'
-                    : 'Demo session — simulated WebAuthn passkey (no real password required).'}
+                  {isPasswordMode
+                    ? 'Verified with scrypt password hashing, HttpOnly session cookie, CSRF protection, and audit logging.'
+                    : apiMode === 'live'
+                      ? webauthnSupported
+                        ? 'Hardware/platform WebAuthn passkey bound to this workstation.'
+                        : 'WebAuthn is unavailable in this browser. Switch to a supported browser to sign in.'
+                      : 'Demo session — simulated WebAuthn passkey (no real password required).'}
                 </span>
               </div>
 
@@ -342,14 +444,24 @@ export function LoginPage() {
                 variant="primary"
                 size="lg"
                 className="w-full"
-                disabled={pending || !webauthnSupported}
+                disabled={pending || (!isPasswordMode && !webauthnSupported)}
               >
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                {pending ? 'Verifying passkey…' : 'Sign in with Passkey'}
+                {isPasswordMode ? (
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                )}
+                {pending
+                  ? isPasswordMode
+                    ? 'Signing in…'
+                    : 'Verifying passkey…'
+                  : isPasswordMode
+                    ? 'Sign in'
+                    : 'Sign in with Passkey'}
               </Button>
             </form>
 
-            {apiMode === 'live' && webauthnSupported && (
+            {apiMode === 'live' && !isPasswordMode && webauthnSupported && (
               <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
                 <button
                   type="button"

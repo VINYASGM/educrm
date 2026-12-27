@@ -4,6 +4,11 @@ export const demoRoleSchema = z.object({
   role: z.enum(['counsellor', 'team_lead', 'manager', 'dpo']),
 });
 
+export const passwordLoginSchema = z.object({
+  email: z.string().trim().min(1).max(160),
+  password: z.string().min(1).max(256),
+});
+
 export const failoverRequestSchema = z.object({
   reason: z.string().trim().min(5).max(300),
 });
