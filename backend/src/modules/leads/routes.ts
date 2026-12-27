@@ -54,18 +54,26 @@ export const leadRoutes: FastifyPluginAsync<LeadRoutesOptions> = async (fastify,
     );
   });
 
-  fastify.post('/api/v1/leads/:token/alternate-contacts', async (request) => {
+  fastify.post('/api/v1/leads/:token/alternate-contacts', async (request, reply) => {
     const auth = requireAuth(request);
     const { token } = leadTokenParamsSchema.parse(request.params);
     const body = addAlternateContactSchema.parse(request.body);
-    return request.withTenantTx((client) =>
-      addAlternateContactBlind(client, auth, {
-        token,
-        rawPhone: body.phone,
-        keyring: options.keyring,
-        hmacKey: options.hmacKey,
-      }),
+    const outcome = await request.withIdempotentTx(
+      { scope: `alt-contact:${token}`, payload: body },
+      async (client) => {
+        const result = await addAlternateContactBlind(client, auth, {
+          token,
+          rawPhone: body.phone,
+          keyring: options.keyring,
+          hmacKey: options.hmacKey,
+        });
+        return { statusCode: 200, body: result };
+      },
     );
+    if (outcome.replayed) {
+      reply.header('idempotency-replayed', 'true');
+    }
+    return reply.code(outcome.statusCode).send(outcome.body);
   });
 
   fastify.post('/api/v1/leads/:token/reassign', async (request) => {

@@ -12,7 +12,16 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/api/v1/calendar', async (request, reply) => {
     const auth = requireAuth(request);
     const body = createCalendarSlotSchema.parse(request.body);
-    const slot = await request.withTenantTx((client) => createCalendarSlot(client, auth, body));
-    return reply.code(201).send(slot);
+    const outcome = await request.withIdempotentTx(
+      { scope: 'calendar:create', payload: body },
+      async (client) => {
+        const slot = await createCalendarSlot(client, auth, body);
+        return { statusCode: 201, body: slot };
+      },
+    );
+    if (outcome.replayed) {
+      reply.header('idempotency-replayed', 'true');
+    }
+    return reply.code(outcome.statusCode).send(outcome.body);
   });
 };

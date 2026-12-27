@@ -58,13 +58,13 @@ async function loadMessagingLead(client: PoolClient, auth: AuthContext, token: s
 export async function listLeadEvents(client: PoolClient, auth: AuthContext, token: string) {
   const lead = await loadMessagingLead(client, auth, token);
   const result = await client.query(
-    `SELECT id, channel, direction, author, body, occurred_at AS timestamp,
+    `SELECT id, $3::text AS "leadToken", channel, direction, author, body, occurred_at AS timestamp,
             duration_sec AS "durationSec", wa_status AS "waStatus", template_name AS "templateName", meta
        FROM channel_events
       WHERE tenant_id = $1 AND lead_id = $2
       ORDER BY occurred_at ASC
       LIMIT 200`,
-    [auth.tenantId, lead.id],
+    [auth.tenantId, lead.id, lead.token],
   );
   return { items: result.rows };
 }

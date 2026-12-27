@@ -26,15 +26,22 @@ export const messagingRoutes: FastifyPluginAsync<MessagingRoutesOptions> = async
     const auth = requireAuth(request);
     const { token } = leadTokenParamsSchema.parse(request.params);
     const body = sendMessageBodySchema.parse(request.body);
-    const result = await request.withTenantTx((client) =>
-      sendMessage(client, auth, options.registry, {
-        token,
-        channel: body.channel,
-        body: body.body,
-        templateName: body.templateName,
-      }),
+    const outcome = await request.withIdempotentTx(
+      { scope: `messages:${token}`, payload: body },
+      async (client) => {
+        const result = await sendMessage(client, auth, options.registry, {
+          token,
+          channel: body.channel,
+          body: body.body,
+          templateName: body.templateName,
+        });
+        return { statusCode: 201, body: result };
+      },
     );
-    return reply.code(201).send(result);
+    if (outcome.replayed) {
+      reply.header('idempotency-replayed', 'true');
+    }
+    return reply.code(outcome.statusCode).send(outcome.body);
   });
 
   fastify.post('/api/v1/leads/:token/calls/start', async (request) => {
@@ -43,23 +50,46 @@ export const messagingRoutes: FastifyPluginAsync<MessagingRoutesOptions> = async
     return request.withTenantTx((client) => startCall(client, auth, token));
   });
 
-  fastify.post('/api/v1/leads/:token/calls/end', async (request) => {
+  fastify.post('/api/v1/leads/:token/calls/end', async (request, reply) => {
     const auth = requireAuth(request);
     const { token } = leadTokenParamsSchema.parse(request.params);
     const body = callEndBodySchema.parse(request.body);
-    return request.withTenantTx((client) =>
-      endCall(client, auth, { token, durationSec: body.durationSec, summary: body.summary }),
+    const outcome = await request.withIdempotentTx(
+      { scope: `calls-end:${token}`, payload: body },
+      async (client) => {
+        const result = await endCall(client, auth, {
+          token,
+          durationSec: body.durationSec,
+          summary: body.summary,
+        });
+        return { statusCode: 200, body: result };
+      },
     );
+    if (outcome.replayed) {
+      reply.header('idempotency-replayed', 'true');
+    }
+    return reply.code(outcome.statusCode).send(outcome.body);
   });
 
   fastify.post('/api/v1/leads/:token/dispositions', async (request, reply) => {
     const auth = requireAuth(request);
     const { token } = leadTokenParamsSchema.parse(request.params);
     const body = saveDispositionBodySchema.parse(request.body);
-    const result = await request.withTenantTx((client) =>
-      saveDisposition(client, auth, { token, outcome: body.outcome, note: body.note }),
+    const outcome = await request.withIdempotentTx(
+      { scope: `dispositions:${token}`, payload: body },
+      async (client) => {
+        const result = await saveDisposition(client, auth, {
+          token,
+          outcome: body.outcome,
+          note: body.note,
+        });
+        return { statusCode: 201, body: result };
+      },
     );
-    return reply.code(201).send(result);
+    if (outcome.replayed) {
+      reply.header('idempotency-replayed', 'true');
+    }
+    return reply.code(outcome.statusCode).send(outcome.body);
   });
 
   fastify.delete('/api/v1/leads/:token/dispositions', async (request) => {

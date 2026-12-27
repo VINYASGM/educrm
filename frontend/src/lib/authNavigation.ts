@@ -24,6 +24,12 @@ export function sanitizeNextPath(next: unknown): string | null {
   return next;
 }
 
+export function canAccessRoute(role: UserRole, pathname: string): boolean {
+  const allowedRoles = ROUTE_ACCESS[getPathname(pathname)];
+  if (!allowedRoles) return true;
+  return allowedRoles.includes(role);
+}
+
 export function resolvePostLoginPath(role: UserRole, next: unknown): string {
   const safePath = sanitizeNextPath(next);
   if (!safePath) return DEFAULT_PATH;

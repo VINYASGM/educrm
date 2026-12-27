@@ -66,7 +66,7 @@ function serializeCanonical(value: unknown, seen: Set<object>): string {
       for (const key of Object.keys(record).sort()) {
         const property = record[key];
         if (property === undefined) {
-          throw invalidJsonError();
+          continue;
         }
         parts.push(`${JSON.stringify(key)}:${serializeCanonical(property, seen)}`);
       }

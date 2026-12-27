@@ -26,11 +26,11 @@ export function PipelinePage() {
   const scopedLeads = useMemo(() => {
     const base =
       posture.role === 'counsellor'
-        ? leads.filter((l) => l.ownerId === 'usr_riya')
+        ? leads.filter((l) => l.ownerId === posture.actorId)
         : leads;
     if (stageFilter === 'all') return base;
     return base.filter((l) => l.stage === stageFilter);
-  }, [leads, posture.role, stageFilter]);
+  }, [leads, posture.actorId, posture.role, stageFilter]);
 
   return (
     <div className="flex h-full w-full min-w-0 max-w-full flex-col gap-2.5 lg:gap-3 overflow-hidden bg-transparent">

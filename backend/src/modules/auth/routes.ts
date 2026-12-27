@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import type { FastifyPluginAsync } from 'fastify';
 import { ProblemError } from '../../lib/errors.js';
 import { requireAuth, SESSION_COOKIE_NAME } from '../../plugins/authContext.js';
-import { generateCsrfToken, hashSecretToken } from '../../plugins/csrf.js';
+import {
+  deriveCsrfToken,
+  generateCsrfToken,
+  hashSecretToken,
+  verifyCsrfHash,
+  verifySecretToken,
+} from '../../plugins/csrf.js';
 import type { UserRole } from '../../types/identity.js';
 import { appendAuditEntry } from '../audit/auditService.js';
 import {
@@ -19,6 +26,8 @@ import {
   failoverRequestSchema,
   offboardBodySchema,
   uuidIdParamsSchema,
+  webauthnBootstrapOptionsSchema,
+  webauthnBootstrapVerifySchema,
   webauthnLoginOptionsSchema,
   webauthnLoginVerifySchema,
   webauthnRegisterVerifySchema,
@@ -39,6 +48,9 @@ import {
 export interface AuthRoutesOptions {
   demoMode: boolean;
   allowDemoRoleSwitch: boolean;
+  isProduction?: boolean;
+  sessionSecret?: string;
+  passkeyBootstrapToken?: string;
   secureCookies: boolean;
   defaultTenantId?: string;
   webauthnRpId?: string;
@@ -312,14 +324,18 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       );
 
       const sessionToken = generateSessionToken();
-      const csrfToken = generateCsrfToken();
+      const pendingSessionId = randomUUID();
+      const csrfToken = options.sessionSecret
+        ? deriveCsrfToken(options.sessionSecret, pendingSessionId)
+        : generateCsrfToken();
       const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
       const insertedSession = await client.query<{ id: string }>(
         `INSERT INTO sessions
-           (tenant_id, user_id, device_id, token_hash, csrf_hash, posture_state, ip_masked, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (id, tenant_id, user_id, device_id, token_hash, csrf_hash, posture_state, ip_masked, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING id`,
         [
+          pendingSessionId,
           tenantId,
           user.id,
           device.id,
@@ -380,8 +396,268 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     return outcome.payload;
   });
 
+  const assertValidBootstrapToken = (provided: string): void => {
+    const expected = options.passkeyBootstrapToken;
+    if (!expected) {
+      throw new ProblemError(
+        403,
+        'bootstrap-disabled',
+        'First-time passkey bootstrap is disabled in this environment.',
+      );
+    }
+    if (!verifySecretToken(provided, expected)) {
+      throw new ProblemError(
+        403,
+        'bootstrap-token-invalid',
+        'Invalid passkey bootstrap token.',
+      );
+    }
+  };
+
+  fastify.post('/api/v1/auth/webauthn/bootstrap/options', async (request) => {
+    const tenantId = options.defaultTenantId;
+    if (tenantId === undefined) {
+      throw new ProblemError(500, 'missing-tenant-context', 'Default tenant is not configured.');
+    }
+    const { userCode, bootstrapToken } = webauthnBootstrapOptionsSchema.parse(request.body);
+    assertValidBootstrapToken(bootstrapToken);
+
+    return fastify.withTenantTx({ tenantId }, async (client) => {
+      const userRes = await client.query<LoginUserRow>(
+        `SELECT id, tenant_id, code, name, role, workstation_label, is_active
+           FROM users
+          WHERE tenant_id = $1 AND code = $2 AND is_active = true
+          LIMIT 1`,
+        [tenantId, userCode],
+      );
+      const user = userRes.rows[0];
+      if (user === undefined) {
+        throw new ProblemError(404, 'not-found', 'Active user account not found.');
+      }
+
+      const activeCreds = await client.query<{ credential_id: string }>(
+        `SELECT credential_id FROM devices
+          WHERE tenant_id = $1 AND user_id = $2 AND status = 'active' AND credential_id IS NOT NULL`,
+        [tenantId, user.id],
+      );
+      if (activeCreds.rows.length > 0) {
+        throw new ProblemError(
+          409,
+          'passkey-already-enrolled',
+          'This account already has an active passkey. Sign in with your passkey to enrol additional devices.',
+        );
+      }
+
+      const regOptions = await buildRegistrationOptions({
+        rpId,
+        userId: user.id,
+        userCode: user.code,
+        userName: user.name,
+        existingCredentialIds: [],
+      });
+      const challengeId = challengeStore.put({
+        challenge: regOptions.challenge,
+        purpose: 'register',
+        tenantId,
+        userId: user.id,
+      });
+      return { challengeId, options: regOptions };
+    });
+  });
+
+  fastify.post('/api/v1/auth/webauthn/bootstrap/verify', async (request, reply) => {
+    const tenantId = options.defaultTenantId;
+    if (tenantId === undefined) {
+      throw new ProblemError(500, 'missing-tenant-context', 'Default tenant is not configured.');
+    }
+    const body = webauthnBootstrapVerifySchema.parse(request.body);
+    assertValidBootstrapToken(body.bootstrapToken);
+
+    const challenge = challengeStore.consume(body.challengeId, 'register');
+    if (challenge === undefined || challenge.tenantId !== tenantId) {
+      throw new ProblemError(401, 'webauthn-challenge-invalid', 'Registration challenge is invalid or expired.');
+    }
+
+    const verified = await verifyPasskeyRegistration({
+      response: body.response as unknown as RegistrationResponseJSON,
+      expectedChallenge: challenge.challenge,
+      expectedOrigin,
+      expectedRpId: rpId,
+      rejectBackedUp: true,
+    });
+    const ipMasked = maskClientIp(request.ip);
+
+    const outcome = await fastify.withTenantTx({ tenantId }, async (client) => {
+      const userRes = await client.query<LoginUserRow>(
+        `SELECT id, tenant_id, code, name, role, workstation_label, is_active
+           FROM users
+          WHERE tenant_id = $1 AND id = $2 AND is_active = true
+          LIMIT 1`,
+        [tenantId, challenge.userId],
+      );
+      const user = userRes.rows[0];
+      if (user === undefined) {
+        throw new ProblemError(404, 'not-found', 'Active user account not found.');
+      }
+
+      const activeCreds = await client.query<{ credential_id: string }>(
+        `SELECT credential_id FROM devices
+          WHERE tenant_id = $1 AND user_id = $2 AND status = 'active' AND credential_id IS NOT NULL`,
+        [tenantId, user.id],
+      );
+      if (activeCreds.rows.length > 0) {
+        throw new ProblemError(
+          409,
+          'passkey-already-enrolled',
+          'This account already has an active passkey. Sign in with your passkey to enrol additional devices.',
+        );
+      }
+
+      const gate = evaluateIpGate({
+        ip: request.ip,
+        allowlist: officeIpAllowlist,
+        hasActiveFailover: false,
+      });
+      if (!gate.allowed) {
+        await appendAuditEntry(client, {
+          tenantId,
+          actorUserId: user.id,
+          actorName: user.name,
+          actorRole: user.role,
+          workstationId: body.label,
+          action: 'LOGIN_DENIED',
+          leadToken: null,
+          summary: `Blocked bootstrap passkey enrolment from unapproved egress IP (${ipMasked}).`,
+          severity: 'critical',
+        });
+        return { allowed: false as const };
+      }
+
+      const insertedDevice = await client.query<{ id: string }>(
+        `INSERT INTO devices
+           (tenant_id, user_id, label, passkey_type, credential_id, public_key, counter, ip_masked, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
+         RETURNING id`,
+        [
+          tenantId,
+          user.id,
+          body.label,
+          verified.passkeyType,
+          verified.credentialId,
+          verified.publicKeyB64,
+          verified.counter,
+          ipMasked,
+        ],
+      );
+      const deviceId = insertedDevice.rows[0]?.id;
+      if (deviceId === undefined) {
+        throw new Error('Failed to persist bootstrapped device');
+      }
+
+      const sessionToken = generateSessionToken();
+      const pendingSessionId = randomUUID();
+      const csrfToken = options.sessionSecret
+        ? deriveCsrfToken(options.sessionSecret, pendingSessionId)
+        : generateCsrfToken();
+      const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
+      const insertedSession = await client.query<{ id: string }>(
+        `INSERT INTO sessions
+           (id, tenant_id, user_id, device_id, token_hash, csrf_hash, posture_state, ip_masked, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id`,
+        [
+          pendingSessionId,
+          tenantId,
+          user.id,
+          deviceId,
+          hashSecretToken(sessionToken),
+          hashSecretToken(csrfToken),
+          gate.postureState,
+          ipMasked,
+          expiresAt,
+        ],
+      );
+      const sessionId = insertedSession.rows[0]?.id;
+      if (sessionId === undefined) {
+        throw new Error('Failed to create session');
+      }
+
+      const workstationId = user.workstation_label ?? body.label;
+      await appendAuditEntry(client, {
+        tenantId,
+        actorUserId: user.id,
+        actorName: user.name,
+        actorRole: user.role,
+        workstationId: body.label,
+        action: 'DEVICE_ENROLLED',
+        leadToken: null,
+        summary: `Bootstrapped initial ${verified.passkeyType} passkey on "${body.label}" (${ipMasked}).`,
+        severity: 'warn',
+      });
+      await appendAuditEntry(client, {
+        tenantId,
+        actorUserId: user.id,
+        actorName: user.name,
+        actorRole: user.role,
+        workstationId,
+        action: 'LOGIN_SUCCEEDED',
+        leadToken: null,
+        summary: `Initial bootstrap session started (${gate.postureState}) from ${ipMasked}.`,
+        severity: 'info',
+      });
+
+      return {
+        allowed: true as const,
+        sessionToken,
+        payload: {
+          deviceId,
+          label: body.label,
+          passkeyType: verified.passkeyType,
+          ipMasked,
+          status: 'active' as const,
+          sessionId,
+          actorId: user.id,
+          actorName: user.name,
+          role: user.role,
+          workstationId,
+          egressIpMasked: ipMasked,
+          postureState: gate.postureState,
+          csrfToken,
+          auditActive: true,
+        },
+      };
+    });
+
+    if (!outcome.allowed) {
+      throw new ProblemError(
+        403,
+        'ip-not-allowlisted',
+        'Access denied: egress IP is outside the approved office allowlist.',
+      );
+    }
+
+    reply.header(
+      'set-cookie',
+      buildSessionCookie(outcome.sessionToken, SESSION_TTL_SECONDS, options.secureCookies),
+    );
+    return outcome.payload;
+  });
+
   fastify.get('/api/v1/auth/session', async (request) => {
     const auth = requireAuth(request);
+    let csrfToken: string | undefined;
+    if (options.sessionSecret) {
+      const derived = deriveCsrfToken(options.sessionSecret, auth.sessionId);
+      if (request.csrfExpectedHash !== undefined && !verifyCsrfHash(derived, request.csrfExpectedHash)) {
+        await request.withTenantTx(async (client) => {
+          await client.query(
+            `UPDATE sessions SET csrf_hash = $3 WHERE tenant_id = $1 AND id = $2`,
+            [auth.tenantId, auth.sessionId, hashSecretToken(derived)],
+          );
+        });
+      }
+      csrfToken = derived;
+    }
     return {
       sessionId: auth.sessionId,
       actorId: auth.userId,
@@ -391,6 +667,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       egressIpMasked: auth.ipMasked,
       postureState: auth.postureState,
       auditActive: true,
+      ...(csrfToken !== undefined ? { csrfToken } : {}),
     };
   });
 
@@ -407,7 +684,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
   });
 
   fastify.post('/api/v1/auth/demo-role', async (request) => {
-    if (!options.demoMode || !options.allowDemoRoleSwitch) {
+    if (options.isProduction || !options.demoMode || !options.allowDemoRoleSwitch) {
       throw new ProblemError(
         403,
         'demo-role-switch-disabled',

@@ -419,4 +419,156 @@ describe('webauthn routes', () => {
     expect(auditActions).toContain('DEVICE_ENROLLED');
     await app.close();
   });
+
+  it('supports env-gated first-passkey bootstrap only when account has zero active passkeys', async () => {
+    const BOOTSTRAP_TOKEN = 'bootstrap-secret-token-0123456789abcdef';
+    const SESSION_SECRET = 'session-secret-key-0123456789abcdef012345';
+    let hasEnrolledDevice = false;
+    const auditActions: string[] = [];
+
+    const { pool } = makePool((sql, params) => {
+      if (sql.includes('FROM users')) {
+        return {
+          rows: [
+            {
+              id: USER_ID,
+              tenant_id: TENANT_ID,
+              code: 'usr_riya',
+              name: 'Riya Sharma',
+              role: 'counsellor',
+              workstation_label: 'BLR-DESK-14',
+              is_active: true,
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes('FROM devices')) {
+        return hasEnrolledDevice
+          ? { rows: [{ credential_id: 'cred-existing' }], rowCount: 1 }
+          : { rows: [], rowCount: 0 };
+      }
+      if (sql.includes('INSERT INTO devices')) {
+        hasEnrolledDevice = true;
+        return { rows: [{ id: DEVICE_ID }], rowCount: 1 };
+      }
+      if (sql.includes('INSERT INTO sessions')) {
+        return { rows: [{ id: SESSION_ID }], rowCount: 1 };
+      }
+      if (sql.includes('INSERT INTO audit_log')) {
+        if (typeof params?.[6] === 'string') {
+          auditActions.push(params[6]);
+        }
+        return { rows: [{ id: 'aud-1' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    const app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
+    await app.register(rlsContextPlugin, { pool });
+    await app.register(csrfPlugin);
+    await app.register(authRoutes, {
+      demoMode: false,
+      allowDemoRoleSwitch: false,
+      isProduction: true,
+      sessionSecret: SESSION_SECRET,
+      passkeyBootstrapToken: BOOTSTRAP_TOKEN,
+      secureCookies: true,
+      defaultTenantId: TENANT_ID,
+      webauthnRpId: 'localhost',
+      webauthnOrigin: 'http://localhost:5173',
+      officeIpAllowlist: ['0.0.0.0/0'],
+    });
+
+    const badToken = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/webauthn/bootstrap/options',
+      payload: { userCode: 'usr_riya', bootstrapToken: 'wrong-token' },
+    });
+    expect(badToken.statusCode).toBe(403);
+    expect(badToken.json()).toMatchObject({ type: '/problems/bootstrap-token-invalid' });
+
+    const optRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/webauthn/bootstrap/options',
+      payload: { userCode: 'usr_riya', bootstrapToken: BOOTSTRAP_TOKEN },
+    });
+    expect(optRes.statusCode).toBe(200);
+
+    mocks.verifyRegistrationResponse.mockResolvedValueOnce({
+      verified: true,
+      registrationInfo: {
+        credential: { id: 'cred-boot-1', publicKey: new Uint8Array([1, 2, 3]), counter: 0 },
+        credentialDeviceType: 'singleDevice',
+        credentialBackedUp: false,
+      },
+    });
+    const verifyRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/webauthn/bootstrap/verify',
+      payload: {
+        challengeId: optRes.json().challengeId,
+        bootstrapToken: BOOTSTRAP_TOKEN,
+        label: 'BLR-DESK-14',
+        response: SAMPLE_REG_RESPONSE,
+      },
+    });
+    expect(verifyRes.statusCode).toBe(200);
+    expect(String(verifyRes.headers['set-cookie'])).toContain('educrm_session=');
+    expect(typeof verifyRes.json().csrfToken).toBe('string');
+    expect(auditActions).toContain('DEVICE_ENROLLED');
+    expect(auditActions).toContain('LOGIN_SUCCEEDED');
+
+    const alreadyEnrolled = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/webauthn/bootstrap/options',
+      payload: { userCode: 'usr_riya', bootstrapToken: BOOTSTRAP_TOKEN },
+    });
+    expect(alreadyEnrolled.statusCode).toBe(409);
+    expect(alreadyEnrolled.json()).toMatchObject({ type: '/problems/passkey-already-enrolled' });
+    await app.close();
+  });
+
+  it('returns deterministic csrfToken from GET /auth/session and blocks /demo-role in production', async () => {
+    const SESSION_SECRET = 'session-secret-key-0123456789abcdef012345';
+    const { pool } = makePool(() => ({ rows: [], rowCount: 1 }));
+    const app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
+    await app.register(rlsContextPlugin, { pool });
+    app.addHook('onRequest', async (request) => {
+      const auth = makeAuth('counsellor');
+      request.auth = auth;
+      request.tenantContext = { tenantId: auth.tenantId, userId: auth.userId, role: auth.role };
+      request.csrfExpectedHash = hashSecretToken(CSRF_TOKEN);
+    });
+    await app.register(csrfPlugin);
+    await app.register(authRoutes, {
+      demoMode: true,
+      allowDemoRoleSwitch: true,
+      isProduction: true,
+      sessionSecret: SESSION_SECRET,
+      secureCookies: true,
+      defaultTenantId: TENANT_ID,
+      webauthnRpId: 'localhost',
+      webauthnOrigin: 'http://localhost:5173',
+      officeIpAllowlist: ['0.0.0.0/0'],
+    });
+
+    const s1 = await app.inject({ method: 'GET', url: '/api/v1/auth/session' });
+    const s2 = await app.inject({ method: 'GET', url: '/api/v1/auth/session' });
+    expect(s1.statusCode).toBe(200);
+    expect(s1.json().csrfToken).toBeTruthy();
+    expect(s1.json().csrfToken).toBe(s2.json().csrfToken);
+
+    const demoSwitch = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/demo-role',
+      headers: { 'x-csrf-token': CSRF_TOKEN },
+      payload: { role: 'dpo' },
+    });
+    expect(demoSwitch.statusCode).toBe(403);
+    expect(demoSwitch.json()).toMatchObject({ type: '/problems/demo-role-switch-disabled' });
+    await app.close();
+  });
 });

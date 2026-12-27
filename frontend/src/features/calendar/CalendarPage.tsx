@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 
 export function CalendarPage() {
-  const { calendarSlots, leads, startCall, posture } = useApp();
+  const { calendarSlots, leads, startCall, posture, apiMode } = useApp();
   const navigate = useNavigate();
 
   return (
@@ -36,42 +36,48 @@ export function CalendarPage() {
             <CalIcon className="h-4 w-4 text-[var(--ink-secondary)]" />
             <h3 className="text-xs font-semibold text-[var(--ink-primary)]">Upcoming Slots</h3>
           </div>
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {calendarSlots.map((slot) => {
-              const lead = leads.find((l) => l.token === slot.leadToken);
-              const Icon = slot.type === 'video_demo' ? Video : slot.type === 'walk_in' ? QrCode : Phone;
-              return (
-                <li key={slot.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color] duration-[var(--duration-fast)] hover:bg-[var(--glass-fill-pill)]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="glass-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--ink-secondary)]">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/queue?lead=${slot.leadToken}`)}
-                        className="text-[13px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer truncate block"
-                      >
-                        {slot.leadName}
-                      </button>
-                      <p className="text-xs text-[var(--ink-secondary)] truncate">{slot.programme}</p>
+          {calendarSlots.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-[var(--ink-secondary)]">
+              No scheduled callbacks or campus walk-ins yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {calendarSlots.map((slot) => {
+                const lead = leads.find((l) => l.token === slot.leadToken);
+                const Icon = slot.type === 'video_demo' ? Video : slot.type === 'walk_in' ? QrCode : Phone;
+                return (
+                  <li key={slot.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color] duration-[var(--duration-fast)] hover:bg-[var(--glass-fill-pill)]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="glass-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--ink-secondary)]">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/queue?lead=${slot.leadToken}`)}
+                          className="text-[13px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer truncate block"
+                        >
+                          {slot.leadName}
+                        </button>
+                        <p className="text-xs text-[var(--ink-secondary)] truncate">{slot.programme}</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums">
-                      {formatTimeShort(slot.scheduledFor)}
-                    </span>
-                    {lead && (
-                      <Button size="xs" variant="secondary" onClick={() => startCall(lead)}>
-                        Call
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums">
+                        {formatTimeShort(slot.scheduledFor)}
+                      </span>
+                      {lead && (
+                        <Button size="xs" variant="secondary" onClick={() => startCall(lead)}>
+                          Call
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
         <div className="glass-pane rounded-[var(--radius-xl)] border border-[var(--border-subtle)] p-4 space-y-3 h-fit">
@@ -84,17 +90,23 @@ export function CalendarPage() {
           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
             Active leads automatically route to designated pod buddies during approved leave.
           </p>
-          <ul className="space-y-2 text-xs">
-            {POD_PULSE.filter((p) => p.state === 'on_leave').map((p) => (
-              <li
-                key={p.id}
-                className="glass-card flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
-              >
-                <span className="font-medium text-[var(--ink-primary)]">{p.name}</span>
-                <Badge tone="warn">Covered by {p.buddyName}</Badge>
-              </li>
-            ))}
-          </ul>
+          {apiMode === 'live' ? (
+            <p className="text-xs text-[var(--ink-muted)]">
+              No counsellors currently flagged on leave.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {POD_PULSE.filter((p) => p.state === 'on_leave').map((p) => (
+                <li
+                  key={p.id}
+                  className="glass-card flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
+                >
+                  <span className="font-medium text-[var(--ink-primary)]">{p.name}</span>
+                  <Badge tone="warn">Covered by {p.buddyName}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
           {posture.role === 'counsellor' && (
             <p className="text-[11px] text-[var(--ink-muted)]">
               Switch to Team Lead or Manager to edit shift rosters.

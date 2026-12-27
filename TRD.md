@@ -4,8 +4,8 @@
 
 ### 1. Stack & Boundary Status
 - **Runtime / Framework (`ADR-0012`)**:
-  - **Backend (`backend/`)**: Node.js 22+, Fastify 5, TypeScript (NodeNext, strict), Drizzle ORM, PostgreSQL 16 (Neon `ap-southeast-1` synthetic demo / Docker local), `@simplewebauthn/server` v14.2.1, Zod, Pino, Vitest (**27/27 suites, 177/177 tests passing**).
-  - **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS v4, Cloudflare Pages same-origin `/api/*` proxy (`functions/api/[[path]].ts`), Vitest (**8/8 suites, 33/33 tests passing**).
+  - **Backend (`backend/`)**: Node.js 22+, Fastify 5, TypeScript (NodeNext, strict), Drizzle ORM, PostgreSQL 16 (Neon `ap-southeast-1` synthetic demo / Docker local), `@simplewebauthn/server` v14.2.1, Zod, Pino, Vitest (**27/27 unit/API suites, 184/184 tests passing** excluding `db.integration.test.ts` which requires `TEST_DATABASE_URL`).
+  - **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS v4 (code-split via `React.lazy` + `manualChunks`), `@simplewebauthn/browser` v14.2.0, `vite.config.ts` production default `VITE_API_MODE=live` (overrideable via env), Cloudflare Workers same-origin `/api/*` proxy (`frontend/worker/index.ts` → `functions/api/[[path]].ts`), Vitest (**12/12 suites, 79/79 tests passing**, `build` zero >500 kB warnings, `lint:ui` clean).
 - **Gateway Integration Strategy**: Pluggable adapter interfaces for all 7 channels, defaulting to **mock/sandbox adapters** (`CHANNEL_MODE=mock`) with `ephemeralSandboxStorage` so local development and Option 1 cloud demo run at zero telecom cost.
 - **Multi-Tenancy**: `tenant_id` scoping enforced across all 22 PostgreSQL tables via `FORCE ROW LEVEL SECURITY` and transaction-local `set_config('app.tenant_id', ..., true)`. Runtime `DATABASE_URL` must use a `NOBYPASSRLS` role (`educrm_app`, SQL in `docs/deploy-option1.md`).
 

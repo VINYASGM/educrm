@@ -21,7 +21,7 @@ const ROUTE_TITLES: Record<string, string> = {
 export function GlobalBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { posture, switchRole, setCommandOpen, callState, theme, toggleTheme } = useApp();
+  const { posture, apiMode, switchRole, setCommandOpen, callState, theme, toggleTheme } = useApp();
   const now = useLiveTimer(1000);
 
   const callSeconds =
@@ -54,24 +54,28 @@ export function GlobalBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) 
         <h1 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)] truncate">
           {title}
         </h1>
-        <span className="hidden sm:inline text-[var(--border-default)]" aria-hidden="true">
-          /
-        </span>
-        <GlassSelect<UserRole>
-          id="demo-role-select"
-          ariaLabel="Demo role switcher"
-          title="Switch simulated role to test access scoping"
-          size="xs"
-          value={posture.role}
-          onChange={handleRoleChange}
-          options={[
-            { value: 'counsellor', label: 'Counsellor' },
-            { value: 'team_lead', label: 'Team Lead' },
-            { value: 'manager', label: 'Manager' },
-            { value: 'dpo', label: 'Admin / DPO' },
-          ]}
-          className="hidden sm:inline-flex"
-        />
+        {apiMode !== 'live' && (
+          <>
+            <span className="hidden sm:inline text-[var(--border-default)]" aria-hidden="true">
+              /
+            </span>
+            <GlassSelect<UserRole>
+              id="demo-role-select"
+              ariaLabel="Demo role switcher"
+              title="Switch simulated role to test access scoping"
+              size="xs"
+              value={posture.role}
+              onChange={handleRoleChange}
+              options={[
+                { value: 'counsellor', label: 'Counsellor' },
+                { value: 'team_lead', label: 'Team Lead' },
+                { value: 'manager', label: 'Manager' },
+                { value: 'dpo', label: 'Admin / DPO' },
+              ]}
+              className="hidden sm:inline-flex"
+            />
+          </>
+        )}
       </div>
 
       <CommandPalette />

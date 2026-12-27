@@ -100,7 +100,15 @@ const envSchema = z
 
     CHANNEL_MODE: z.enum(['mock', 'live']).default('mock'),
     DEMO_MODE: booleanString('true'),
-    ALLOW_DEMO_ROLE_SWITCH: booleanString('true'),
+    ALLOW_DEMO_ROLE_SWITCH: booleanString('false'),
+    PASSKEY_BOOTSTRAP_TOKEN: z
+      .string()
+      .optional()
+      .transform((value) => (value !== undefined && value.trim().length > 0 ? value.trim() : undefined))
+      .refine(
+        (value) => value === undefined || value.length >= 24,
+        'Must be at least 24 characters when set',
+      ),
 
     OFFICE_IP_ALLOWLIST: z
       .string()
@@ -113,11 +121,11 @@ const envSchema = z
     TRAI_CALL_WINDOW_END: timeOfDay('21:00'),
   })
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV === 'production' && !env.DEMO_MODE && env.ALLOW_DEMO_ROLE_SWITCH) {
+    if (env.NODE_ENV === 'production' && env.ALLOW_DEMO_ROLE_SWITCH) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['ALLOW_DEMO_ROLE_SWITCH'],
-        message: 'ALLOW_DEMO_ROLE_SWITCH must be false when NODE_ENV=production and DEMO_MODE=false.',
+        message: 'ALLOW_DEMO_ROLE_SWITCH must be false when NODE_ENV=production.',
       });
     }
   });
@@ -135,6 +143,7 @@ export interface Env {
   channelMode: 'mock' | 'live';
   demoMode: boolean;
   allowDemoRoleSwitch: boolean;
+  passkeyBootstrapToken?: string;
   officeIpAllowlist: string;
   corsOrigin: string;
   webauthnRpId: string;
@@ -187,6 +196,7 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
     channelMode: data.CHANNEL_MODE,
     demoMode: data.DEMO_MODE,
     allowDemoRoleSwitch: data.ALLOW_DEMO_ROLE_SWITCH,
+    passkeyBootstrapToken: data.PASSKEY_BOOTSTRAP_TOKEN,
     officeIpAllowlist: data.OFFICE_IP_ALLOWLIST,
     corsOrigin: data.CORS_ORIGIN,
     webauthnRpId: data.WEBAUTHN_RP_ID,

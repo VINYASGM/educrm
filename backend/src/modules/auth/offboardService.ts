@@ -25,6 +25,13 @@ export async function offboardUser(
   client: PoolClient,
   input: OffboardUserInput,
 ): Promise<OffboardUserResult> {
+  if (input.targetUserId === input.actorUserId) {
+    throw new ProblemError(
+      400,
+      'cannot-self-offboard',
+      'Administrators cannot offboard their own active account.',
+    );
+  }
   if (input.targetUserId === input.reassignToUserId) {
     throw new ProblemError(
       400,
@@ -33,8 +40,8 @@ export async function offboardUser(
     );
   }
 
-  const targetResult = await client.query<{ id: string; name: string; is_active: boolean }>(
-    `SELECT id, name, is_active FROM users WHERE tenant_id = $1 AND id = $2 LIMIT 1`,
+  const targetResult = await client.query<{ id: string; name: string; role: UserRole; is_active: boolean }>(
+    `SELECT id, name, role, is_active FROM users WHERE tenant_id = $1 AND id = $2 LIMIT 1`,
     [input.tenantId, input.targetUserId],
   );
   const target = targetResult.rows[0];
@@ -42,12 +49,37 @@ export async function offboardUser(
     throw new ProblemError(404, 'not-found', 'User to offboard was not found.');
   }
 
-  const replacementResult = await client.query<{ id: string; name: string; is_active: boolean }>(
-    `SELECT id, name, is_active FROM users WHERE tenant_id = $1 AND id = $2 AND is_active = true LIMIT 1`,
+  if (target.role === 'manager' && target.is_active) {
+    const mgrCountResult = await client.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+         FROM users
+        WHERE tenant_id = $1 AND role = 'manager' AND is_active = true`,
+      [input.tenantId],
+    );
+    const activeManagers = Number(mgrCountResult.rows[0]?.count ?? '0');
+    if (activeManagers <= 1) {
+      throw new ProblemError(
+        409,
+        'last-manager-protected',
+        'Cannot offboard the last active manager in the tenant.',
+      );
+    }
+  }
+
+  const replacementResult = await client.query<{ id: string; name: string; role: UserRole; is_active: boolean }>(
+    `SELECT id, name, role, is_active FROM users WHERE tenant_id = $1 AND id = $2 AND is_active = true LIMIT 1`,
     [input.tenantId, input.reassignToUserId],
   );
-  if (replacementResult.rows[0] === undefined) {
+  const replacement = replacementResult.rows[0];
+  if (replacement === undefined) {
     throw new ProblemError(404, 'not-found', 'Active replacement owner was not found.');
+  }
+  if (replacement.role === 'dpo') {
+    throw new ProblemError(
+      400,
+      'invalid-reassignment-role',
+      'Cannot reassign active admissions leads to a DPO account.',
+    );
   }
 
   await client.query(

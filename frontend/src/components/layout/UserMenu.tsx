@@ -151,40 +151,42 @@ export function UserMenu() {
             </div>
           </dl>
 
-          {/* Switch Account */}
-          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
-            <p className="text-[11px] font-medium text-[var(--ink-secondary)] px-1">
-              Switch account
-            </p>
-            <div className="space-y-0.5">
-              {ROLE_ORDER.map((r) => {
-                const actor = ROLE_ACTORS[r];
-                const active = r === posture.role;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => handleSelectRole(r)}
-                    className={cn(
-                      'flex w-full items-center justify-between gap-2 rounded-full px-3 py-1.5 text-left text-xs cursor-pointer',
-                      'transition-[background-color,color] duration-[var(--duration-fast)] ease-[var(--ease-standard)]',
-                      active
-                        ? 'bg-[var(--accent-glass)] text-[var(--ink-on-accent)] font-medium'
-                        : 'text-[var(--ink-primary)] hover:bg-[var(--glass-fill-hover)]'
-                    )}
-                  >
-                    <span className="truncate">
-                      {actor.name}{' '}
-                      <span className={active ? 'opacity-90' : 'text-[var(--ink-muted)]'}>
-                        · {actor.label}
+          {/* Switch Account (demo/mock only) */}
+          {apiMode !== 'live' && (
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+              <p className="text-[11px] font-medium text-[var(--ink-secondary)] px-1">
+                Switch account
+              </p>
+              <div className="space-y-0.5">
+                {ROLE_ORDER.map((r) => {
+                  const actor = ROLE_ACTORS[r];
+                  const active = r === posture.role;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => handleSelectRole(r)}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-full px-3 py-1.5 text-left text-xs cursor-pointer',
+                        'transition-[background-color,color] duration-[var(--duration-fast)] ease-[var(--ease-standard)]',
+                        active
+                          ? 'bg-[var(--accent-glass)] text-[var(--ink-on-accent)] font-medium'
+                          : 'text-[var(--ink-primary)] hover:bg-[var(--glass-fill-hover)]'
+                      )}
+                    >
+                      <span className="truncate">
+                        {actor.name}{' '}
+                        <span className={active ? 'opacity-90' : 'text-[var(--ink-muted)]'}>
+                          · {actor.label}
+                        </span>
                       </span>
-                    </span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                  </button>
-                );
-              })}
+                      {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Actions */}
           <div className="flex items-center gap-2 pt-3 border-t border-[var(--border-subtle)]">

@@ -120,7 +120,8 @@ export interface LeadRecord {
   household: HouseholdMember[];
   docs: DocChecklistItem[];
   snippets: KnowledgeSnippet[];
-  isDemoData: true;
+  version?: number;
+  isDemoData: boolean;
 }
 
 export interface ChannelEvent {
@@ -174,6 +175,7 @@ export type AuditAction =
   | 'SESSION_FROZEN'
   | 'WALKIN_CAPTURED'
   | 'ROLE_SWITCHED'
+  | 'DEVICE_ENROLLED'
   | 'SESSION_SIGNED_IN'
   | 'SESSION_SIGNED_OUT';
 

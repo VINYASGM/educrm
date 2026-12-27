@@ -46,7 +46,8 @@ export function WalkInPage() {
   const [isMinor, setIsMinor] = useState(false);
   const [promoConsent, setPromoConsent] = useState(false);
   const [recordingConsent, setRecordingConsent] = useState(true);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; submit?: string }>({});
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const nameRef = useRef<HTMLInputElement>(null);
@@ -62,8 +63,9 @@ export function WalkInPage() {
     return next;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const errs = validate();
     if (errs.name) {
       nameRef.current?.focus();
@@ -74,7 +76,8 @@ export function WalkInPage() {
       return;
     }
 
-    const last4 = phone.replace(/\D/g, '').slice(-4);
+    const digits = phone.replace(/\D/g, '');
+    const last4 = digits.slice(-4);
     if (offlineMode) {
       const nextCount = pendingOfflineCount + 1;
       setPendingOfflineCount(nextCount);
@@ -84,15 +87,27 @@ export function WalkInPage() {
         // Ignore storage errors in private browsing
       }
     } else {
-      submitWalkInLead({
-        fullName: fullName.trim(),
-        phoneLast4: last4,
-        programme,
-        language: noticeLang as LeadRecord['language'],
-        isMinor,
-        promoConsent,
-        recordingConsent,
-      });
+      setSubmitting(true);
+      try {
+        await submitWalkInLead({
+          fullName: fullName.trim(),
+          phoneLast4: last4,
+          rawPhone: digits,
+          programme,
+          language: noticeLang as LeadRecord['language'],
+          isMinor,
+          promoConsent,
+          recordingConsent,
+        });
+      } catch (err) {
+        setErrors({
+          submit: err instanceof Error ? err.message : 'Check-in failed. Please retry.',
+        });
+        setSubmitting(false);
+        return;
+      } finally {
+        setSubmitting(false);
+      }
     }
 
     // Clear raw inputs immediately (write-only intake posture)
@@ -330,8 +345,14 @@ export function WalkInPage() {
                 </div>
               </div>
 
-              <Button type="submit" variant="primary" size="lg" className="w-full">
-                Submit Secure Check-In
+              {errors.submit && (
+                <p role="alert" className="text-xs text-[var(--status-danger)]">
+                  {errors.submit}
+                </p>
+              )}
+
+              <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting}>
+                {submitting ? 'Submitting…' : 'Submit Secure Check-In'}
               </Button>
             </form>
           )}

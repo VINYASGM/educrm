@@ -214,4 +214,79 @@ describe('walkinRoutes', () => {
     expect(dupRes.body).not.toContain('tok_existing');
     expect(supRes.body).not.toContain('suppressed');
   });
+
+  it('rejects reused walk-in clientBatchId when payload_hash differs and replays identical batch', async () => {
+    const itemA = {
+      displayName: 'Student One',
+      programme: 'Online MBA',
+      campus: 'Desk QR',
+      language: 'English',
+      phone: '9876544821',
+      email: 'one@example.com',
+      consentEnquiry: true,
+      noticeVersion: 'DPDP-R3 v2.1 (EN)',
+    };
+    const itemB = { ...itemA, displayName: 'Different Student', phone: '9876544822' };
+
+    const storedHashes = new Map<string, string>();
+    const { pool } = makePool((sql, params) => {
+      if (sql.includes('INSERT INTO offline_fair_batches')) {
+        const batchId = String(params?.[1]);
+        if (storedHashes.has(batchId)) {
+          return { rows: [], rowCount: 0 };
+        }
+        storedHashes.set(batchId, String(params?.[3]));
+        return { rows: [{ id: 'batch-1' }], rowCount: 1 };
+      }
+      if (sql.includes('SELECT payload_hash FROM offline_fair_batches')) {
+        const hash = storedHashes.get(String(params?.[1]));
+        return hash ? { rows: [{ payload_hash: hash }], rowCount: 1 } : { rows: [], rowCount: 0 };
+      }
+      if (sql.includes('FROM suppression_blocklist')) return { rows: [], rowCount: 0 };
+      if (sql.includes('FROM pii_vault')) return { rows: [], rowCount: 0 };
+      if (sql.includes('FROM users')) {
+        return {
+          rows: [{ id: RIYA_ID, active_leads: 2, capacity_cap: 60, is_active: true, buddy_user_id: null }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes('INSERT INTO leads')) return { rows: [{ id: LEAD_ID }], rowCount: 1 };
+      if (sql.includes('INSERT INTO audit_log')) return { rows: [{ id: 'aud-1' }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    });
+
+    const app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
+    await app.register(rlsContextPlugin, { pool });
+    await app.register(walkinRoutes, {
+      defaultTenantId: TENANT_ID,
+      keyring: KEYRING,
+      hmacKey: HMAC_KEY,
+    });
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/v1/walk-in/batch',
+      payload: { clientBatchId: 'batch-abc-123', items: [itemA] },
+    });
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toMatchObject({ alreadyProcessed: false, acceptedCount: 1 });
+
+    const replay = await app.inject({
+      method: 'POST',
+      url: '/api/v1/walk-in/batch',
+      payload: { clientBatchId: 'batch-abc-123', items: [itemA] },
+    });
+    expect(replay.statusCode).toBe(202);
+    expect(replay.json()).toMatchObject({ alreadyProcessed: true, acceptedCount: 0 });
+
+    const conflict = await app.inject({
+      method: 'POST',
+      url: '/api/v1/walk-in/batch',
+      payload: { clientBatchId: 'batch-abc-123', items: [itemB] },
+    });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({ type: '/problems/batch-id-conflict' });
+    await app.close();
+  });
 });

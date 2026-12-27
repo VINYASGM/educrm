@@ -8,6 +8,7 @@ import { sendMessage } from '../src/modules/messaging/messagingService.js';
 import { undoDisposition } from '../src/modules/messaging/callService.js';
 import { createWaCoalescer } from '../src/modules/messaging/waCoalescer.js';
 import { mediaRoutes } from '../src/modules/messaging/mediaRoutes.js';
+import { messagingRoutes } from '../src/modules/messaging/routes.js';
 import { errorHandlerPlugin } from '../src/plugins/errorHandler.js';
 import { rlsContextPlugin } from '../src/plugins/rlsContext.js';
 import type { AuthContext } from '../src/plugins/authContext.js';
@@ -281,5 +282,88 @@ describe('mediaRoutes fail-closed audit', () => {
     expect(failRes.statusCode).toBe(503);
     expect(failRes.json()).toMatchObject({ type: '/problems/audit-unavailable', status: 503 });
     await failApp.close();
+  });
+
+  it('replays identical POST /messages when Idempotency-Key is reused and rejects payload mismatch', async () => {
+    const store = new Map<string, { request_hash: string; response_status: number | null; response_body: unknown }>();
+    let inserts = 0;
+
+    const query = vi.fn(async (sql: string, params?: unknown[]) => {
+      const norm = sql.replace(/\s+/g, ' ').trim();
+      if (norm === 'BEGIN' || norm === 'COMMIT' || norm === 'ROLLBACK' || norm.startsWith('SELECT set_config')) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (norm.startsWith('INSERT INTO idempotency_keys')) {
+        const k = `${String(params?.[1])}:${String(params?.[2])}`;
+        if (store.has(k)) return { rows: [], rowCount: 0 };
+        store.set(k, { request_hash: String(params?.[3]), response_status: null, response_body: null });
+        return { rows: [{ inserted: 1 }], rowCount: 1 };
+      }
+      if (norm.includes('FROM idempotency_keys')) {
+        const k = `${String(params?.[1])}:${String(params?.[2])}`;
+        const row = store.get(k);
+        return row ? { rows: [{ ...row, is_expired: false }], rowCount: 1 } : { rows: [], rowCount: 0 };
+      }
+      if (norm.startsWith('UPDATE idempotency_keys SET response_status')) {
+        const k = `${String(params?.[1])}:${String(params?.[2])}`;
+        const row = store.get(k);
+        if (row) {
+          row.response_status = Number(params?.[3]);
+          row.response_body = JSON.parse(String(params?.[4]));
+        }
+        return { rows: [], rowCount: 1 };
+      }
+      if (norm.includes('FROM leads l')) {
+        return { rows: [makeLeadRow()], rowCount: 1 };
+      }
+      if (norm.includes('INSERT INTO channel_events')) {
+        inserts += 1;
+        return { rows: [{ id: `ev-${inserts}` }], rowCount: 1 };
+      }
+      if (norm.includes('INSERT INTO audit_log')) {
+        return { rows: [{ id: 'aud-1' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const pool = { connect: vi.fn(async () => ({ query, release: vi.fn() } as unknown as PoolClient)) } as unknown as PgPool;
+    const app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
+    await app.register(rlsContextPlugin, { pool });
+    app.addHook('onRequest', async (request) => {
+      request.auth = riyaAuth;
+      request.tenantContext = { tenantId: TENANT_ID, userId: RIYA_ID, role: 'counsellor' };
+    });
+    await app.register(messagingRoutes, { registry: createAdapterRegistry('mock') });
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/v1/leads/tok_8f2a9c/messages',
+      headers: { 'idempotency-key': 'idem-key-1' },
+      payload: { channel: 'internal_note', body: 'Hello note' },
+    });
+    expect(first.statusCode).toBe(201);
+    expect(first.json().id).toBe('ev-1');
+
+    const replay = await app.inject({
+      method: 'POST',
+      url: '/api/v1/leads/tok_8f2a9c/messages',
+      headers: { 'idempotency-key': 'idem-key-1' },
+      payload: { channel: 'internal_note', body: 'Hello note' },
+    });
+    expect(replay.statusCode).toBe(201);
+    expect(replay.headers['idempotency-replayed']).toBe('true');
+    expect(replay.json().id).toBe('ev-1');
+    expect(inserts).toBe(1);
+
+    const conflict = await app.inject({
+      method: 'POST',
+      url: '/api/v1/leads/tok_8f2a9c/messages',
+      headers: { 'idempotency-key': 'idem-key-1' },
+      payload: { channel: 'internal_note', body: 'Different body' },
+    });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({ type: '/problems/idempotency-key-conflict' });
+    await app.close();
   });
 });

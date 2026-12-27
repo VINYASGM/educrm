@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { EncryptionKeyring, KeyMaterial } from '../../lib/crypto.js';
+import { ProblemError } from '../../lib/errors.js';
 import { canonicalizeJson } from '../../lib/idempotency.js';
 import { maskPhone } from '../../lib/masking.js';
 import { appendAuditEntry } from '../audit/auditService.js';
@@ -83,6 +84,21 @@ export async function processWalkinBatch(
     [input.tenantId, input.clientBatchId, input.items.length, payloadHash],
   );
   if (inserted.rows[0] === undefined) {
+    const existing = await client.query<{ payload_hash: string }>(
+      `SELECT payload_hash
+         FROM offline_fair_batches
+        WHERE tenant_id = $1 AND client_batch_id = $2
+        LIMIT 1`,
+      [input.tenantId, input.clientBatchId],
+    );
+    const existingHash = existing.rows[0]?.payload_hash;
+    if (existingHash !== undefined && existingHash !== payloadHash) {
+      throw new ProblemError(
+        409,
+        'batch-id-conflict',
+        'clientBatchId was already used with a different batch payload.',
+      );
+    }
     return {
       clientBatchId: input.clientBatchId,
       acceptedCount: 0,

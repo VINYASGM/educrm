@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Activity, Laptop, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Activity, KeyRound, Laptop, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useApp } from '@/app/AppContext';
 import { formatAuditTime } from '@/lib/formatters';
+import { formatPasskeyError, isWebAuthnSupported } from '@/lib/webauthn';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Overlay } from '@/components/ui/Overlay';
 
 type SecTab = 'audit' | 'devices' | 'dpdp' | 'ueba';
 
@@ -22,11 +25,39 @@ export function SecurityPage() {
     dpdpLedger,
     uebaAlerts,
     posture,
+    apiMode,
+    enrolCurrentWorkstationPasskey,
     toggleDeviceStatus,
     freezeUebaSession,
     activateFailover,
     endFailover,
   } = useApp();
+
+  const [enrolOpen, setEnrolOpen] = useState(false);
+  const [deviceLabel, setDeviceLabel] = useState(posture.workstationId);
+  const [enrolError, setEnrolError] = useState<string | undefined>();
+  const [enrolPending, setEnrolPending] = useState(false);
+  const canEnrolPasskey = apiMode === 'live' && isWebAuthnSupported();
+
+  const handleEnrolSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (enrolPending) return;
+    const trimmed = deviceLabel.trim();
+    if (trimmed.length < 2) {
+      setEnrolError('Enter a workstation label of at least 2 characters.');
+      return;
+    }
+    setEnrolError(undefined);
+    setEnrolPending(true);
+    try {
+      await enrolCurrentWorkstationPasskey(trimmed);
+      setEnrolOpen(false);
+    } catch (err) {
+      setEnrolError(formatPasskeyError(err));
+    } finally {
+      setEnrolPending(false);
+    }
+  };
 
   const [params, setParams] = useSearchParams();
   const activeTab = (params.get('tab') as SecTab) || 'audit';
@@ -136,7 +167,40 @@ export function SecurityPage() {
         )}
 
         {activeTab === 'devices' && (
-          <div className="glass-pane overflow-x-auto rounded-[var(--radius-xl)]">
+          <div className="space-y-2.5">
+            <div className="glass-pane flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-xl)] px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                  Hardware-bound workstation passkeys
+                </p>
+                <p className="text-[11px] text-[var(--ink-secondary)]">
+                  {apiMode === 'live'
+                    ? 'Synced cloud passkeys are rejected server-side; use a device TPM or security key.'
+                    : 'Switch to live API mode (VITE_API_MODE=live) to enrol a real WebAuthn passkey.'}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!canEnrolPasskey}
+                title={
+                  canEnrolPasskey
+                    ? 'Register a non-synced WebAuthn passkey for this workstation'
+                    : apiMode !== 'live'
+                      ? 'Live API mode required for WebAuthn enrollment'
+                      : 'WebAuthn is not supported in this browser'
+                }
+                onClick={() => {
+                  setDeviceLabel(posture.workstationId);
+                  setEnrolError(undefined);
+                  setEnrolOpen(true);
+                }}
+              >
+                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                Enrol Passkey
+              </Button>
+            </div>
+            <div className="glass-pane overflow-x-auto rounded-[var(--radius-xl)]">
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] bg-[var(--glass-fill-recessed)] text-[11px] font-medium text-[var(--ink-secondary)]">
@@ -175,6 +239,7 @@ export function SecurityPage() {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         )}
 
@@ -254,6 +319,68 @@ export function SecurityPage() {
           </div>
         )}
       </div>
+
+      <Overlay
+        open={enrolOpen}
+        onClose={() => {
+          if (!enrolPending) setEnrolOpen(false);
+        }}
+        title="Enrol Workstation Passkey"
+        widthClass="max-w-sm"
+      >
+        <form onSubmit={handleEnrolSubmit} noValidate className="space-y-4">
+          <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+            Register a non-synced hardware key or device TPM bound to your current account (
+            {posture.actorName}).
+          </p>
+          <div>
+            <label
+              htmlFor="enrol-device-label"
+              className="mb-1.5 block text-xs font-medium text-[var(--ink-primary)]"
+            >
+              Workstation label
+            </label>
+            <input
+              id="enrol-device-label"
+              type="text"
+              value={deviceLabel}
+              onChange={(event) => {
+                setDeviceLabel(event.target.value);
+                if (enrolError) setEnrolError(undefined);
+              }}
+              aria-invalid={enrolError ? true : undefined}
+              aria-describedby={enrolError ? 'enrol-device-err' : undefined}
+              className="glass-input h-10 w-full rounded-full border border-[var(--border-control)] px-4 text-xs text-[var(--ink-primary)]"
+              placeholder="BLR-DESK-14"
+              maxLength={80}
+            />
+            {enrolError && (
+              <p
+                id="enrol-device-err"
+                role="alert"
+                className="mt-1.5 text-xs text-[var(--status-danger)]"
+              >
+                {enrolError}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={enrolPending}
+              onClick={() => setEnrolOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" variant="primary" disabled={enrolPending}>
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              {enrolPending ? 'Waiting for passkey…' : 'Register Passkey'}
+            </Button>
+          </div>
+        </form>
+      </Overlay>
     </div>
   );
 }

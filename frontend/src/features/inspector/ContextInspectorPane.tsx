@@ -33,7 +33,7 @@ export function ContextInspectorPane({
   actorId: string;
   workstationId: string;
   onClose?: () => void;
-  onAddAltContact: (last4: string) => void;
+  onAddAltContact: (last4: string, rawPhone?: string) => void;
   onToggleOptOut: () => void;
   onInsertSnippet: (text: string) => void;
   onSelectHouseholdMember: (token: string) => void;
@@ -51,7 +51,7 @@ export function ContextInspectorPane({
       setAltError('Enter a valid 10-digit mobile number.');
       return;
     }
-    onAddAltContact(digits.slice(-4));
+    onAddAltContact(digits.slice(-4), digits);
     setAltPhone('');
     setAltError('');
     setAltOpen(false);

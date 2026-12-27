@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePostLoginPath, sanitizeNextPath } from '@/lib/authNavigation';
+import { canAccessRoute, resolvePostLoginPath, sanitizeNextPath } from '@/lib/authNavigation';
 
 describe('sanitizeNextPath', () => {
   it.each([
@@ -62,5 +62,17 @@ describe('resolvePostLoginPath', () => {
   it('allows managers and DPOs into security', () => {
     expect(resolvePostLoginPath('manager', '/security')).toBe('/security');
     expect(resolvePostLoginPath('dpo', '/security')).toBe('/security');
+  });
+});
+
+describe('canAccessRoute', () => {
+  it('enforces role guards on analytics and security routes', () => {
+    expect(canAccessRoute('counsellor', '/queue')).toBe(true);
+    expect(canAccessRoute('counsellor', '/analytics')).toBe(false);
+    expect(canAccessRoute('counsellor', '/security')).toBe(false);
+    expect(canAccessRoute('team_lead', '/analytics')).toBe(true);
+    expect(canAccessRoute('team_lead', '/security')).toBe(false);
+    expect(canAccessRoute('manager', '/security')).toBe(true);
+    expect(canAccessRoute('dpo', '/security')).toBe(true);
   });
 });

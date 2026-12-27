@@ -41,6 +41,13 @@ interface LeadDbRow {
   lifecycle_state: 'active' | 'quarantined' | 'purged';
   version: number;
   is_demo_data: boolean;
+  consent_enquiry?: boolean | null;
+  consent_promo?: boolean | null;
+  consent_recording?: boolean | null;
+  consent_is_minor?: boolean | null;
+  consent_opted_out?: boolean | null;
+  consent_notice_version?: string | null;
+  consent_updated_at?: Date | null;
 }
 
 function toIso(value: Date | null | undefined): string | undefined {
@@ -74,6 +81,19 @@ function mapLeadSummary(row: LeadDbRow) {
     lifecycleState: row.lifecycle_state,
     version: row.version,
     isDemoData: row.is_demo_data,
+    ...(row.consent_notice_version !== undefined && row.consent_notice_version !== null
+      ? {
+          consent: {
+            enquiry: Boolean(row.consent_enquiry),
+            promo: Boolean(row.consent_promo),
+            recording: Boolean(row.consent_recording),
+            isMinor: Boolean(row.consent_is_minor),
+            optedOut: Boolean(row.consent_opted_out),
+            noticeVersion: row.consent_notice_version,
+            updatedAt: toIso(row.consent_updated_at) ?? new Date().toISOString(),
+          },
+        }
+      : {}),
   };
 }
 
@@ -139,9 +159,20 @@ export async function listLeads(
             l.masked_phone, l.masked_email, l.masked_govt_id, l.phone_last4_hint,
             l.has_alternate_contact, l.alternate_count, l.last_channel, l.last_activity_at,
             l.sla_due_at, l.sla_breached, l.missed_call, l.wa_window_expires_at,
-            l.lifecycle_state, l.version, l.is_demo_data
+            l.lifecycle_state, l.version, l.is_demo_data,
+            c.enquiry AS consent_enquiry, c.promo AS consent_promo,
+            c.recording AS consent_recording, c.is_minor AS consent_is_minor,
+            c.opted_out AS consent_opted_out, c.notice_version AS consent_notice_version,
+            c.recorded_at AS consent_updated_at
        FROM leads l
        JOIN users u ON u.id = l.owner_id AND u.tenant_id = l.tenant_id
+       LEFT JOIN LATERAL (
+         SELECT enquiry, promo, recording, is_minor, opted_out, notice_version, recorded_at
+           FROM consent_records cr
+          WHERE cr.tenant_id = l.tenant_id AND cr.lead_id = l.id
+          ORDER BY cr.recorded_at DESC
+          LIMIT 1
+       ) c ON true
       WHERE ${conditions.join(' AND ')}
       ORDER BY l.last_activity_at DESC, l.id DESC
       LIMIT $${params.length}`,
@@ -173,7 +204,7 @@ export async function getLeadByToken(client: PoolClient, auth: AuthContext, toke
     },
   });
 
-  const [households, docs, consent] = await Promise.all([
+  const [households, docs, consent, snippets] = await Promise.all([
     client.query(
       `SELECT member_token AS token, member_name AS name, relation, masked_phone AS "maskedPhone", programme, stage
          FROM households
@@ -197,6 +228,15 @@ export async function getLeadByToken(client: PoolClient, auth: AuthContext, toke
         LIMIT 1`,
       [auth.tenantId, row.id],
     ),
+    client.query(
+      `SELECT id, title, programme, body, source_label AS "sourceLabel",
+              last_verified AS "lastVerified", verified_by_human AS "verifiedByHuman"
+         FROM knowledge_snippets
+        WHERE tenant_id = $1
+        ORDER BY last_verified DESC
+        LIMIT 20`,
+      [auth.tenantId],
+    ),
   ]);
 
   return {
@@ -204,6 +244,7 @@ export async function getLeadByToken(client: PoolClient, auth: AuthContext, toke
     household: households.rows,
     docs: docs.rows,
     consent: consent.rows[0] ?? null,
+    snippets: snippets.rows,
   };
 }
 

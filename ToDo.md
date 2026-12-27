@@ -17,7 +17,7 @@
 - [x] Stages 0–2: Scaffold, pure security libs, bootable Fastify server + health checks.
 - [x] Stage 3 (code): Drizzle schema, RLS + anti-tamper trigger, `migrate.ts`, `idempotency.ts`, `plugins/rlsContext.ts` (TDD), `db/seed.ts` (TDD) — **113/113** unit tests pass.
 - [x] Stage 3 (Neon live DB): Migrations applied, double-seed idempotency verified (zero duplicates), `audit_log` append-only trigger verified (`42501`), `/health/live` & `/health/ready` return `200`.
-- [ ] Stage 3 (RLS hardening): Create a `NOBYPASSRLS` runtime role for `DATABASE_URL` (`neondb_owner` bypasses RLS) and rotate the chat-shared DB password.
+- [x] Stage 3 (RLS hardening): Fresh Neon `educrm-db` (`ap-southeast-1`) migrated (`0000`–`0003` + `rls.sql`), double-seeded, and hardened with `educrm_app` (`rolbypassrls = false`): foreign tenant sees `0` leads, own tenant sees `9`, `UPDATE audit_log` blocked (`42501`), pooled `DATABASE_URL` saved locally in `backend/.env`.
 - [x] Stage 4 (TDD Auth, WebAuthn, CSRF, RBAC, Audit & UEBA): all routes & services complete incl. `auth/webauthn.ts` (`@simplewebauthn/server` v14.2.1 + migration `0003_lean_mockingbird.sql`) — **147/147** cumulative unit tests pass.
 - [x] Stage 5 (TDD Leads, Dedupe, Allocation, Export Block & Walk-In QR): all services & routes complete — **154/154** unit tests pass.
 - [x] Stage 6 (TDD 7-Channel Mocks, Messaging Guardrails & Media Proxy): all adapters, templates & messaging routes complete — **161** unit tests pass (23 files).
@@ -28,8 +28,14 @@
   - [x] `docs/deploy-option1.md` (incl. `NOBYPASSRLS` `educrm_app` SQL & post-deploy checklist).
   - [x] `docs/adr/0012-backend-stack-and-option1-deployment.md` indexed in `docs/adr/README.md` + tracking docs synced.
   - [x] Workspace gates green (`npm test` 99/99, `npm run audit:skills` 0 errors/warnings, backend 177/177, frontend 33/33, `graphify` refreshed).
-  - [ ] Manual cloud steps: apply migration `0003_lean_mockingbird.sql` + `educrm_app` role + password rotation in Neon, Render Blueprint deploy (`render.yaml`), Cloudflare Pages deploy.
-  - [x] Backend WebAuthn passkey enrollment & login implemented (`backend/src/modules/auth/webauthn.ts`, 4 routes, `7/7` tests). Optional follow-up: wire `@simplewebauthn/browser` in `frontend/`.
+  - [x] Frontend deployed live on Cloudflare Workers Static Assets (`https://educrm.vinyas-devarmane5.workers.dev`) from standalone repo `https://github.com/VINYASGM/educrm` (`feat/initial-educrm`).
+  - [x] Neon `educrm-db` ready (`0000`–`0003` applied, double-seeded, `educrm_app` `NOBYPASSRLS` verified).
+  - [x] Render Blueprint deployed live (`https://educrm-api-ckca.onrender.com`): `/health/live` `200`, `/health/ready` `200`, unauth `/api/v1/leads` `401 problem+json`.
+  - [x] End-to-end Worker → Render proxy verified live (`BACKEND_ORIGIN=https://educrm-api-ckca.onrender.com`; `/api/v1/leads` & `/export` → `401 problem+json` from `x-render-origin-server: Render`, `/` & `/walk-in` → `200`).
+  - [x] Wired `@simplewebauthn/browser` (`^14.2.0`) into frontend (`src/services/apiClient.ts`, `src/lib/webauthn.ts`, `src/app/AppContext.tsx`, `src/features/auth/LoginPage.tsx`, `src/features/security/SecurityPage.tsx`, `tests/webauthn.test.ts` — **76/76** frontend tests across 12 files, `typecheck`, `build`, `lint:ui` pass).
+  - [x] Remediated all 9 E2E test-report issues locally: `VITE_API_MODE=live` prod config, full live-mode frontend API wiring + zero-fixture hydration, env-gated first-passkey bootstrap (`PASSKEY_BOOTSTRAP_TOKEN`), reload session restore + deterministic CSRF + pre-auth CSRF exemption, prod `demo-role` block (`render.yaml` + `env.ts` + route + UI), `Idempotency-Key` consumption + `undefined` canonicalization fix, walk-in batch `payload_hash` conflict `409`, offboard self/last-manager/DPO guards, `RequireRole` route guards, and Vite code splitting (`index` `373.17 kB`). Verified: backend **184/184** (excl. `db.integration.test.ts`), frontend **79/79**, builds & `lint:ui` green.
+  - [ ] Redeploy Render backend (`DEMO_MODE=false`, `ALLOW_DEMO_ROLE_SWITCH=false`, temp `PASSKEY_BOOTSTRAP_TOKEN`) and Cloudflare Worker (`npm --prefix frontend run build && npx wrangler deploy`), enrol initial passkey, unset `PASSKEY_BOOTSTRAP_TOKEN`, and re-run deployed E2E checks.
+  - [x] Backend WebAuthn passkey enrollment & login implemented (`backend/src/modules/auth/webauthn.ts`, 4 routes, `7/7` tests).
 
 ## EduCRM Phase 1: Core Security & Containment Cluster [PENDING]
 - [ ] Hardware-bound WebAuthn passkey + multi-IP egress gate + 4h Emergency Failover Pass.

@@ -17,9 +17,11 @@ services:
       - key: CHANNEL_MODE
         value: mock
       - key: DEMO_MODE
-        value: "true"
+        value: "false"
       - key: ALLOW_DEMO_ROLE_SWITCH
-        value: "true"
+        value: "false"
+      - key: PASSKEY_BOOTSTRAP_TOKEN
+        sync: false
       - key: OFFICE_IP_ALLOWLIST
         value: 0.0.0.0/0
       - key: TRAI_CALL_WINDOW_START

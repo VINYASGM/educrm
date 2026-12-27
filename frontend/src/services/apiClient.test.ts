@@ -4,6 +4,7 @@ import {
   ApiError,
   COLD_START_TIMEOUT_MS,
   createApiClient,
+  normalizeLeadRecord,
 } from './apiClient';
 
 describe('apiClient', () => {
@@ -103,5 +104,69 @@ describe('apiClient', () => {
     await promise;
     expect(wakingStates).toEqual([true, false]);
     vi.useRealTimers();
+  });
+
+  it('sends CSRF token on webauthn/register/verify and omits body on register/options', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ challengeId: 'cid-1', options: { challenge: 'abc' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            deviceId: 'dev-1',
+            label: 'BLR-DESK-14',
+            passkeyType: 'Hardware WebAuthn',
+            ipMasked: '103.21.•••.42',
+            status: 'active',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+
+    const client = createApiClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      getCsrfToken: () => 'csrf-reg',
+    });
+
+    const opts = await client.getWebAuthnRegisterOptions();
+    expect(opts.challengeId).toBe('cid-1');
+    const [optUrl, optInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(optUrl).toBe('/api/v1/auth/webauthn/register/options');
+    expect(optInit.body).toBeUndefined();
+    expect(new Headers(optInit.headers).get('x-csrf-token')).toBe('csrf-reg');
+
+    const enrolled = await client.verifyWebAuthnRegister({
+      challengeId: 'cid-1',
+      label: 'BLR-DESK-14',
+      response: {
+        id: 'cred-1',
+        rawId: 'cred-1',
+        type: 'public-key',
+        response: { clientDataJSON: 'Y2xpZW50', attestationObject: 'YXR0ZXN0' },
+        clientExtensionResults: {},
+      },
+    });
+    expect(enrolled.status).toBe('active');
+    const [verUrl, verInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(verUrl).toBe('/api/v1/auth/webauthn/register/verify');
+    expect(verInit.credentials).toBe('include');
+    expect(new Headers(verInit.headers).get('x-csrf-token')).toBe('csrf-reg');
+  });
+
+  it('normalizes summary leads with fail-closed DPDP consent defaults', () => {
+    const lead = normalizeLeadRecord({
+      token: asLeadToken('tok_live1'),
+      displayName: 'Test Student',
+    });
+    expect(lead.consent.enquiry).toBe(false);
+    expect(lead.household).toEqual([]);
+    expect(lead.docs).toEqual([]);
+    expect(lead.snippets).toEqual([]);
+    expect(lead.isDemoData).toBe(false);
   });
 });

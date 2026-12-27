@@ -38,6 +38,11 @@ export function TriPaneWorkspace({ inboxMode = false }: { inboxMode?: boolean })
     leads,
     events,
     posture,
+    apiMode,
+    dataLoading,
+    dataError,
+    refreshLiveData,
+    loadLeadDetails,
     simulateLoading,
     simulateError,
     setSimulateError,
@@ -142,6 +147,13 @@ export function TriPaneWorkspace({ inboxMode = false }: { inboxMode?: boolean })
     return groups;
   }, [leadEvents]);
 
+  // Fetch live lead details & timeline events when active lead changes.
+  useEffect(() => {
+    if (apiMode === 'live' && activeLead) {
+      loadLeadDetails(activeLead.token);
+    }
+  }, [activeLead, apiMode, loadLeadDetails]);
+
   // Auto-collapse right rail below 1366px to give center composer clean single-row width
   useEffect(() => {
     const checkWidth = () => {
@@ -183,12 +195,22 @@ export function TriPaneWorkspace({ inboxMode = false }: { inboxMode?: boolean })
     },
   ]);
 
-  if (simulateError) {
+  if (simulateError || (apiMode === 'live' && dataError)) {
     return (
       <div className="flex h-full items-center justify-center">
         <ErrorState
-          message="Simulated office network interruption — drafts are preserved locally."
-          onRetry={() => setSimulateError(false)}
+          message={
+            apiMode === 'live' && dataError
+              ? dataError
+              : 'Simulated office network interruption — drafts are preserved locally.'
+          }
+          onRetry={() => {
+            if (apiMode === 'live' && dataError) {
+              refreshLiveData();
+            } else {
+              setSimulateError(false);
+            }
+          }}
         />
       </div>
     );
@@ -281,7 +303,7 @@ export function TriPaneWorkspace({ inboxMode = false }: { inboxMode?: boolean })
           )}
 
           <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-            {simulateLoading ? (
+            {simulateLoading || (apiMode === 'live' && dataLoading && leads.length === 0) ? (
               <SkeletonRows count={6} />
             ) : inboxMode ? (
               inboxThreads.length === 0 ? (
@@ -506,12 +528,14 @@ export function TriPaneWorkspace({ inboxMode = false }: { inboxMode?: boolean })
               onConsumeInjectedDraft={() => setInjectedDraft('')}
               onSend={(channel, body, opts) => {
                 sendMessage(activeLead.token, channel, body, opts);
-                addToast({
-                  message:
-                    channel === 'internal_note'
-                      ? 'Internal note saved (not sent to student).'
-                      : `Sent via ${channel === 'whatsapp' ? 'WhatsApp' : channel.toUpperCase()}.`,
-                });
+                if (apiMode !== 'live') {
+                  addToast({
+                    message:
+                      channel === 'internal_note'
+                        ? 'Internal note saved (not sent to student).'
+                        : `Sent via ${channel === 'whatsapp' ? 'WhatsApp' : channel.toUpperCase()}.`,
+                  });
+                }
               }}
             />
           </>
@@ -526,7 +550,9 @@ export function TriPaneWorkspace({ inboxMode = false }: { inboxMode?: boolean })
             actorId={posture.actorId}
             workstationId={posture.workstationId}
             onClose={() => setRightOpen(false)}
-            onAddAltContact={(last4) => addAlternateContact(activeLead.token, last4)}
+            onAddAltContact={(last4, rawPhone) =>
+              addAlternateContact(activeLead.token, last4, rawPhone)
+            }
             onToggleOptOut={() => toggleOptOut(activeLead.token)}
             onInsertSnippet={(text) => {
               setInjectedDraft(text);

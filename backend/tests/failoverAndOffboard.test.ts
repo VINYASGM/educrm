@@ -167,4 +167,64 @@ describe('offboardService', () => {
     expect((err as ProblemError).status).toBe(400);
     expect(client.query).not.toHaveBeenCalled();
   });
+
+  it('rejects self-offboarding, last active manager offboarding, and DPO reassignment', async () => {
+    const selfClient = { query: vi.fn() } as unknown as PoolClient;
+    const selfErr = await offboardUser(selfClient, {
+      tenantId: TENANT_ID,
+      targetUserId: APPROVER_ID,
+      reassignToUserId: TARGET_USER_ID,
+      actorUserId: APPROVER_ID,
+      actorName: 'Anjali Menon',
+      actorRole: 'manager',
+      workstationId: 'BLR-MGR-01',
+    }).catch((e: unknown) => e);
+    expect(selfErr).toBeInstanceOf(ProblemError);
+    expect((selfErr as ProblemError).status).toBe(400);
+    expect((selfErr as ProblemError).code).toBe('cannot-self-offboard');
+
+    const lastMgrClient = {
+      query: vi.fn(async (sql: string) => {
+        const norm = sql.replace(/\s+/g, ' ').trim();
+        if (norm.includes('SELECT COUNT(*)')) {
+          return { rows: [{ count: '1' }], rowCount: 1 };
+        }
+        return { rows: [{ id: USER_ID, name: 'Other Mgr', role: 'manager', is_active: true }], rowCount: 1 };
+      }),
+    } as unknown as PoolClient;
+    const lastMgrErr = await offboardUser(lastMgrClient, {
+      tenantId: TENANT_ID,
+      targetUserId: USER_ID,
+      reassignToUserId: TARGET_USER_ID,
+      actorUserId: APPROVER_ID,
+      actorName: 'Anjali Menon',
+      actorRole: 'manager',
+      workstationId: 'BLR-MGR-01',
+    }).catch((e: unknown) => e);
+    expect(lastMgrErr).toBeInstanceOf(ProblemError);
+    expect((lastMgrErr as ProblemError).status).toBe(409);
+    expect((lastMgrErr as ProblemError).code).toBe('last-manager-protected');
+
+    const dpoReplaceClient = {
+      query: vi.fn(async (sql: string) => {
+        const norm = sql.replace(/\s+/g, ' ').trim();
+        if (norm.includes('is_active = true LIMIT 1')) {
+          return { rows: [{ id: TARGET_USER_ID, name: 'Arjun Verma', role: 'dpo', is_active: true }], rowCount: 1 };
+        }
+        return { rows: [{ id: USER_ID, name: 'Riya Sharma', role: 'counsellor', is_active: true }], rowCount: 1 };
+      }),
+    } as unknown as PoolClient;
+    const dpoErr = await offboardUser(dpoReplaceClient, {
+      tenantId: TENANT_ID,
+      targetUserId: USER_ID,
+      reassignToUserId: TARGET_USER_ID,
+      actorUserId: APPROVER_ID,
+      actorName: 'Anjali Menon',
+      actorRole: 'manager',
+      workstationId: 'BLR-MGR-01',
+    }).catch((e: unknown) => e);
+    expect(dpoErr).toBeInstanceOf(ProblemError);
+    expect((dpoErr as ProblemError).status).toBe(400);
+    expect((dpoErr as ProblemError).code).toBe('invalid-reassignment-role');
+  });
 });

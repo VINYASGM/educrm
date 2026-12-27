@@ -20,6 +20,29 @@ export const webauthnLoginOptionsSchema = z.object({
   userCode: z.string().trim().min(1).max(64),
 });
 
+export const webauthnBootstrapOptionsSchema = z.object({
+  userCode: z.string().trim().min(1).max(64),
+  bootstrapToken: z.string().min(1).max(256),
+});
+
+export const webauthnBootstrapVerifySchema = z.object({
+  challengeId: z.string().min(10).max(128),
+  bootstrapToken: z.string().min(1).max(256),
+  label: z.string().trim().min(2).max(80),
+  response: z.object({
+    id: z.string().min(1),
+    rawId: z.string().min(1),
+    type: z.literal('public-key'),
+    response: z.object({
+      clientDataJSON: z.string().min(1),
+      attestationObject: z.string().min(1),
+      transports: z.array(z.string()).optional(),
+    }).passthrough(),
+    clientExtensionResults: z.record(z.unknown()).default({}),
+    authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+  }).passthrough(),
+});
+
 export const webauthnRegisterVerifySchema = z.object({
   challengeId: z.string().min(10).max(128),
   label: z.string().trim().min(2).max(80),

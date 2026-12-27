@@ -86,4 +86,47 @@ describe('csrfPlugin', () => {
     expect(wrong.json()).toMatchObject({ type: '/problems/csrf-invalid', status: 403 });
     await app.close();
   });
+
+  it('exempts pre-auth WebAuthn login, bootstrap, and public walk-in POSTs when a session cookie is present', async () => {
+    const expectedHash = hashSecretToken(generateCsrfToken());
+    const app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
+    app.addHook('onRequest', async (request) => {
+      if (request.headers.cookie?.includes('educrm_session=')) {
+        request.csrfExpectedHash = expectedHash;
+      }
+    });
+    await app.register(csrfPlugin);
+    app.post('/api/v1/auth/webauthn/login/options', async () => ({ ok: true }));
+    app.post('/api/v1/auth/webauthn/login/verify', async () => ({ ok: true }));
+    app.post('/api/v1/auth/webauthn/bootstrap/options', async () => ({ ok: true }));
+    app.post('/api/v1/auth/webauthn/bootstrap/verify', async () => ({ ok: true }));
+    app.post('/api/v1/walk-in', async () => ({ ok: true }));
+    app.post('/api/v1/walk-in/batch', async () => ({ ok: true }));
+    app.post('/api/v1/auth/webauthn/register/options', async () => ({ ok: true }));
+
+    for (const url of [
+      '/api/v1/auth/webauthn/login/options',
+      '/api/v1/auth/webauthn/login/verify',
+      '/api/v1/auth/webauthn/bootstrap/options',
+      '/api/v1/auth/webauthn/bootstrap/verify',
+      '/api/v1/walk-in',
+      '/api/v1/walk-in/batch',
+    ]) {
+      const res = await app.inject({
+        method: 'POST',
+        url,
+        headers: { cookie: 'educrm_session=abc' },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+
+    const reg = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/webauthn/register/options',
+      headers: { cookie: 'educrm_session=abc' },
+    });
+    expect(reg.statusCode).toBe(403);
+    await app.close();
+  });
 });

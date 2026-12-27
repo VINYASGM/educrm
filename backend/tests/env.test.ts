@@ -45,7 +45,7 @@ describe('environment validation', () => {
       port: 4000,
       channelMode: 'mock',
       demoMode: true,
-      allowDemoRoleSwitch: true,
+      allowDemoRoleSwitch: false,
       officeIpAllowlist: '0.0.0.0/0',
       corsOrigin: 'http://localhost:5173',
       webauthnRpId: 'localhost',
@@ -118,19 +118,31 @@ describe('environment validation', () => {
     expect(() => loadEnv(validEnv({ OFFICE_IP_ALLOWLIST: '10.0.0.0/8, 2401:4900::/32' }))).not.toThrow();
   });
 
-  it('hard-fails production + ALLOW_DEMO_ROLE_SWITCH=true + DEMO_MODE=false', () => {
+  it('hard-fails production + ALLOW_DEMO_ROLE_SWITCH=true regardless of DEMO_MODE', () => {
     const error = expectEnvFailure(
       validEnv({ NODE_ENV: 'production', DEMO_MODE: 'false', ALLOW_DEMO_ROLE_SWITCH: 'true' }),
     );
     expect(issuePaths(error)).toContain('ALLOW_DEMO_ROLE_SWITCH');
     expect(error.message).toMatch(/ALLOW_DEMO_ROLE_SWITCH/);
 
+    const errorDemo = expectEnvFailure(
+      validEnv({ NODE_ENV: 'production', DEMO_MODE: 'true', ALLOW_DEMO_ROLE_SWITCH: 'true' }),
+    );
+    expect(issuePaths(errorDemo)).toContain('ALLOW_DEMO_ROLE_SWITCH');
+
     expect(() =>
       loadEnv(validEnv({ NODE_ENV: 'production', DEMO_MODE: 'false', ALLOW_DEMO_ROLE_SWITCH: 'false' })),
     ).not.toThrow();
     expect(() =>
-      loadEnv(validEnv({ NODE_ENV: 'production', DEMO_MODE: 'true', ALLOW_DEMO_ROLE_SWITCH: 'true' })),
+      loadEnv(validEnv({ NODE_ENV: 'production', DEMO_MODE: 'true', ALLOW_DEMO_ROLE_SWITCH: 'false' })),
     ).not.toThrow();
+  });
+
+  it('validates PASSKEY_BOOTSTRAP_TOKEN minimum length when configured', () => {
+    expectEnvFailure(validEnv({ PASSKEY_BOOTSTRAP_TOKEN: 'too-short' }));
+    expect(loadEnv(validEnv({ PASSKEY_BOOTSTRAP_TOKEN: '   ' })).passkeyBootstrapToken).toBeUndefined();
+    const token = 'b'.repeat(32);
+    expect(loadEnv(validEnv({ PASSKEY_BOOTSTRAP_TOKEN: token })).passkeyBootstrapToken).toBe(token);
   });
 });
 
